@@ -72,7 +72,7 @@ class ServerConfigurationSection(ConfigurationSectionKey):
     ADDRESS_LISTEN = ConfigurationKey[str](
         "address.listen", str, default=DEFAULT_SERVER_ADDRESS_LISTEN,
         description=(
-            "The hostname or IP address the server should listens on."
+            "The hostname or IP address the server should listens on. "
             "By default, the server listens on "
             "any active interface (INADDR_ANY)"
         )

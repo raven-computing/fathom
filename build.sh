@@ -16,8 +16,8 @@ Options:
 
   [--isolated]       Execute the entire build process in an isolated Docker container.
 
-  [--native-package] Build a native installable package. Currently only Debian
-                     (.deb) packages are supported.
+  [--native-package] Build a native installable package. Currently only Debian (.deb)
+                     packages are supported.
 
   [--no-virtualenv]  Do not use a virtual environment for the build.
 

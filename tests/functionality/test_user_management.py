@@ -156,12 +156,12 @@ class TestServerUserManagementCLI(TestCase):
     def test_server_cli_setup_creates_initial_administrator(self):
         self.server.stdin = [
             "My Org",
+            "system-pass",
+            "system-pass",
             "initial-admin",
             "secret-password",
             "secret-password",
             "my-shared-secret",
-            "system-pass",
-            "system-pass",
         ]
 
         self.server.execute("setup")

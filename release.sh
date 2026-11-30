@@ -1,6 +1,6 @@
 #!/bin/bash
 # Release script for the Fathom application.
-# This will release the source and binary distributions to PyPI.
+# This will release Python wheels to PyPI.
 
 USAGE="Usage: release.sh [options]";
 
@@ -181,7 +181,7 @@ if ! bash build.sh; then
 fi
 
 logI "Running distribution checks";
-twine check "${_DIST_DIRECTORY}"/*;
+twine check "${_DIST_DIRECTORY}"/*.whl;
 if (( $? != 0 )); then
   logE "Distribution checks have failed";
   exit 1;
@@ -190,14 +190,14 @@ logI "All distribution checks have passed";
 
 if [[ $ARG_TESTPYPI == true ]]; then
   logI "Uploading distributions to TestPyPI";
-  twine upload --repository testpypi "${_DIST_DIRECTORY}"/*;
+  twine upload --repository testpypi "${_DIST_DIRECTORY}"/*.whl;
   if (( $? != 0 )); then
     logE "Failed to upload distributions";
     exit 1;
   fi
 else
   logI "Uploading distributions to PyPI";
-  twine upload "${_DIST_DIRECTORY}"/*;
+  twine upload "${_DIST_DIRECTORY}"/*.whl;
   if (( $? != 0 )); then
     logE "Failed to upload distributions";
     exit 1;

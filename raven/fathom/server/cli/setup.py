@@ -38,22 +38,9 @@ def _validate_non_empty(value: str) -> bool:
     return False
 
 
-def _prompt_system_user_password(
-    prompt: InputPrompt,
-    identifier: str
-) -> str:
-    """Prompts interactively for the system user password and confirmation."""
-    LOG.i(
-        "The server also requires a local system user account for "
-        "password recovery and secret rotation operations."
-    )
-    LOG.i(
-        "This account is never accessible over the network. "
-        "Its identifier is '%s'.", identifier
-    )
+def _prompt_password_pair(prompt: InputPrompt) -> str:
     while True:
         LOG.i("")
-        LOG.i("Please set a password for the system user '%s'.", identifier)
         password = prompt.read(
             "Password: ",
             secret=True,
@@ -95,29 +82,34 @@ class SetupCommand(ServerCommand):
         )
 
         LOG.i("")
+        LOG.i(
+            "The server requires a local application system user account for "
+            "maintenance and recovery operations."
+        )
+        LOG.i("This account is never accessible over the network.")
+        LOG.i("It is referred to by the application as the 'system' user.")
+        LOG.i(
+            "It is intended to be used by maintainers of the host system "
+            "that the application is running on"
+        )
+        LOG.i("or personnel with access to that server.")
+        LOG.i("Please enter a password now for the system user account.")
+        system_password = _prompt_password_pair(prompt)
+        LOG.i("")
+        LOG.i(
+            "The first regular user account must be created now "
+            "so that the application is usable."
+        )
+        LOG.i(
+            "The following user will be created "
+            "with administrative privileges."
+        )
         LOG.i("Please enter the identifier for the initial administrator.")
         admin_identifier = prompt.read(
-            "Administrator username: ",
+            "Username: ",
             validator=_validate_non_empty
         )
-
-        while True:
-            LOG.i("")
-            LOG.i("Please enter a password for '%s'.", admin_identifier)
-            password = prompt.read(
-                "Password: ",
-                secret=True,
-                validator=_validate_non_empty
-            )
-            confirmation = prompt.read(
-                "Confirm password: ",
-                secret=True,
-                validator=_validate_non_empty
-            )
-            if confirmation == password:
-                break
-
-            LOG.i("Password confirmation does not match. Please try again.")
+        admin_password = _prompt_password_pair(prompt)
 
         LOG.i("")
         LOG.i(
@@ -143,16 +135,10 @@ class SetupCommand(ServerCommand):
             shared_secret=shared_secret,
             active=True,
         )
-        LOG.i("Creating initial administrator '%s'", admin_identifier)
-        user_manager.create_initial_admin(admin_identifier, password)
-
-        LOG.i("")
-        system_password = _prompt_system_user_password(
-            prompt, SYSTEM_USER_IDENTIFIER
-        )
-        LOG.i("")
         LOG.i("Creating system user '%s'", SYSTEM_USER_IDENTIFIER)
         user_manager.create_system_user(SYSTEM_USER_IDENTIFIER, system_password)
+        LOG.i("Creating initial administrator '%s'", admin_identifier)
+        user_manager.create_initial_admin(admin_identifier, admin_password)
         LOG.i("Server setup completed")
         LOG.i("You may now start the server")
         return ExitStatus.SUCCESS

@@ -157,7 +157,7 @@ case "${1:-}" in
     fi
   else
     echo "";
-    echo "  o--------------------------------------------------------------------------o";
+    echo "  o---------------------------------[ INFO ]---------------------------------o";
     echo "  |fathom-server: Python runtime installed successfully.                     |";
     echo "  |fathom-server: Run initial setup as the fathom service account:           |";
     echo "  |                                                                          |";

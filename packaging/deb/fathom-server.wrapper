@@ -12,8 +12,8 @@ A_FATHOM_HOME="${STATE_ROOT}";
 export A_FATHOM_HOME;
 
 if [ ! -x "${RUNTIME}" ]; then
-  echo "fathom-server: the private Python runtime is not installed." >&2;
-  echo "fathom-server: retry 'dpkg --configure fathom-server'." >&2;
+  echo "fathom-server: The private Python runtime is not installed." >&2;
+  echo "fathom-server: Retry 'dpkg --configure fathom-server'." >&2;
   exit 1;
 fi
 

@@ -47,11 +47,10 @@ fail() {
 
 case "${1:-}" in
   configure)
-  getent group fathom >/dev/null 2>&1 || \
-      addgroup --quiet --system fathom;
-  getent passwd fathom >/dev/null 2>&1 || \
-      adduser --quiet --system --ingroup fathom --home "${STATE_ROOT}" \
-          --no-create-home fathom;
+  getent group fathom >/dev/null 2>&1 || addgroup --quiet --system fathom;
+  getent passwd fathom >/dev/null 2>&1 \
+      || adduser --quiet --system --ingroup fathom --home "${STATE_ROOT}" \
+                 --no-create-home fathom;
 
   install -d -o fathom -g fathom -m 0750 \
       "${STATE_ROOT}" \
@@ -59,26 +58,27 @@ case "${1:-}" in
       "${STATE_ROOT}/logs" \
       "${STATE_ROOT}/site" \
       "${STATE_ROOT}/staging";
+
   install -d -o root -g root -m 0755 "${RELEASE_ROOT}";
 
   [ -x /usr/bin/python3 ] || fail "/usr/bin/python3 is not available";
   /usr/bin/python3 -c \
       'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
       || fail "Python 3.11 or newer is required";
+
   [ -r "${CONSTRAINTS_FILE}" ] ||
-      fail "missing dependency constraints: ${CONSTRAINTS_FILE}";
+      fail "Missing dependency constraints: ${CONSTRAINTS_FILE}";
+
   base_wheels="$(
-    find "${WHEEL_DIR}" -maxdepth 1 -type f \
-        -name 'raven_fathom_base-*.whl' -print
+    find "${WHEEL_DIR}" -maxdepth 1 -type f -name 'raven_fathom_base-*.whl' -print
   )";
   server_wheels="$(
-    find "${WHEEL_DIR}" -maxdepth 1 -type f \
-        -name 'raven_fathom_server-*.whl' -print
+    find "${WHEEL_DIR}" -maxdepth 1 -type f -name 'raven_fathom_server-*.whl' -print
   )";
   [ "$(printf '%s\n' "${base_wheels}" | sed '/^$/d' | wc -l)" -eq 1 ] ||
-      fail "expected exactly one Fathom base wheel";
+      fail "Expected exactly one Fathom base wheel";
   [ "$(printf '%s\n' "${server_wheels}" | sed '/^$/d' | wc -l)" -eq 1 ] ||
-      fail "expected exactly one Fathom server wheel";
+      fail "Expected exactly one Fathom server wheel";
 
   load_environment;
   unset PYTHONHOME PYTHONPATH PIP_PREFIX PIP_TARGET PIP_USER;
@@ -89,6 +89,7 @@ case "${1:-}" in
     dpkg-query -W -f='${Version}' fathom-server 2>/dev/null || true
   )";
   [ -n "${package_version}" ] || fail "cannot determine package version";
+
   release_id="$(
     printf '%s' "${package_version}" |
         tr ':/+~' '-----' |
@@ -105,7 +106,7 @@ case "${1:-}" in
   )";
   chmod 0755 "${cleanup_stage}";
   /usr/bin/python3 -m venv "${cleanup_stage}" ||
-      fail "could not create the private Fathom virtual environment";
+      fail "Could not create the private Fathom virtual environment";
 
   "${cleanup_stage}/bin/python" -m pip install \
       --disable-pip-version-check \
@@ -113,22 +114,21 @@ case "${1:-}" in
       --only-binary=:all: \
       --no-index \
       --no-deps \
-      "${base_wheels}" ||
-      fail "Fathom base wheel installation failed; the previous release is unchanged";
+      "${base_wheels}" \
+      || fail "Fathom base wheel installation failed. The previous release is unchanged";
 
   "${cleanup_stage}/bin/python" -m pip install \
       --disable-pip-version-check \
       --no-cache-dir \
       --only-binary=:all: \
       --constraint "${CONSTRAINTS_FILE}" \
-      "${server_wheels}" ||
-      fail "Fathom server installation failed; the previous release is unchanged";
+      "${server_wheels}" \
+      || fail "Fathom server installation failed. The previous release is unchanged";
 
-  A_FATHOM_HOME="${STATE_ROOT}" \
-      "${cleanup_stage}/bin/fathom-server" \
+  A_FATHOM_HOME="${STATE_ROOT}" "${cleanup_stage}/bin/fathom-server" \
       --config-file "${CONFIG_FILE}" \
-      -# >/dev/null ||
-      fail "the newly installed Fathom entry point failed validation";
+      -# >/dev/null \
+      || fail "The newly installed Fathom entry point failed validation";
 
   previous_target="";
   if [ -L "${PACKAGE_ROOT}/current" ]; then
@@ -153,21 +153,27 @@ case "${1:-}" in
         deb-systemd-invoke start fathom-server.service || true;
         rm -rf -- "${new_target}";
       fi
-      fail "the upgraded service did not start; the previous release was restored";
+      fail "The upgraded service did not start. The previous release was restored";
     fi
   else
-    echo "fathom-server: Python runtime installed successfully.";
-    echo "fathom-server: Run initial setup as the fathom service account:";
-    echo "  sudo -u fathom /usr/bin/fathom-server setup";
     echo "";
-    echo "fathom-server: Once setup is complete, enable and start the service:";
-    echo "  systemctl enable --now fathom-server.service";
+    echo "  o--------------------------------------------------------------------------o";
+    echo "  |fathom-server: Python runtime installed successfully.                     |";
+    echo "  |fathom-server: Run initial setup as the fathom service account:           |";
+    echo "  |                                                                          |";
+    echo "  |    sudo -u fathom fathom-server setup                                    |";
+    echo "  |                                                                          |";
+    echo "  |fathom-server: Once setup is complete, enable and start the service:      |";
+    echo "  |                                                                          |";
+    echo "  |    sudo systemctl enable --now fathom-server.service                     |";
+    echo "  |                                                                          |";
+    echo "  o--------------------------------------------------------------------------o";
+    echo "";
   fi
 
   for candidate in "${RELEASE_ROOT}"/*; do
     [ -d "${candidate}" ] || continue;
-    if [ "${candidate}" != "${new_target}" ] &&
-       [ "${candidate}" != "${previous_target}" ]; then
+    if [ "${candidate}" != "${new_target}" ] && [ "${candidate}" != "${previous_target}" ]; then
       rm -rf -- "${candidate}";
     fi
   done

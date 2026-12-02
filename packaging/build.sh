@@ -80,6 +80,7 @@ mkdir -p "${staging}";
 cp -r packaging/deb "${staging}/debian";
 mkdir -p "${staging}/packaging";
 cp -r packaging/deb "${staging}/packaging/deb";
+cp -r man "${staging}/man";
 
 # Copy the wheels into the staging area and pass the path as an absolute
 # path so it remains valid regardless of the working directory.

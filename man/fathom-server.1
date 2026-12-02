@@ -1,0 +1,125 @@
+.TH FATHOM-SERVER 1 "December 2026" "Alphanet/STCL" "Fathom Server Manual"
+.SH NAME
+fathom-server \- Run and locally administer the Fathom server
+.SH SYNOPSIS
+.B fathom-server
+.RB [ options ]
+.RB [ command ]
+.SH DESCRIPTION
+.B fathom-server
+starts the Fathom server to serve incoming client requests. With no command,
+it is equivalent to
+.BR "fathom-server serve" .
+.PP
+The
+.B setup
+command performs the initial, interactive server setup. It should be run
+once after installation.
+.PP
+The
+.B reset
+command performs local administrative operations that require authentication
+as the application's system user. It is not a remote management interface. Use
+the fathom client to manage server users and projects.
+.SH COMMANDS
+.TP
+.B serve
+Start the server and serve incoming client requests. This is the default when
+no command is specified.
+.TP
+.B setup
+Perform initial setup for the server application. This interactive command
+creates the organisation settings, the application's system user, initial
+administrator user, and shared signup secret.
+.TP
+.BR "reset user" " " "\fI<IDENTIFIER>\fR"
+Reset the credentials of the user identified by
+.IR IDENTIFIER .
+The user is placed in a reset state and must complete the client sign-up
+procedure again using the current shared secret. This command requires
+authentication.
+.TP
+.B reset shared-secret
+Rotate the organisation's shared signup secret interactively. Existing active
+users are unaffected. Users that are currently onboarding or in reset state
+will need their credentials reset again. This command requires authentication.
+.SH OPTIONS
+.TP
+.BR "\-\-config-file" " " "\fI<PATH>\fR"
+The absolute path to the server configuration file. When omitted, known
+configuration names are searched for in the server working directory.
+When installed from a native package, this option is not accepted as the
+application uses a fixed location for the configuration.
+.TP
+.B \-\-create-default-config
+Create the server configuration file with default values if it does not
+already exist at startup.
+.TP
+.B \-\-debug
+Turn on debug logging. This might expose sensitive information and should
+be used with care in a production environment.
+.TP
+.BR "\-\-port" " " "\fI<PORT>\fR"
+Listen on
+.IR PORT .
+The default port is 8080.
+.TP
+.B \-\-verbose
+Turn on verbose logging.
+.TP
+.BR "\-\-working-directory" " " "\fI<PATH>\fR"
+The absolute path to the server working directory, where server-specific
+files are located. When installed from a native package, this option is not accepted
+as the application uses a fixed location for its working directory.
+.TP
+.B \-#, \-\-version
+Show program version information and exit.
+.TP
+.B \-?, \-\-help
+Show a help message and exit.
+.SH FILES
+.TP
+.I /etc/fathom-server/fathom.cfg
+Server configuration file.
+.TP
+.I /var/lib/fathom-server
+Application working directory. Contains the application data and state.
+.SH ENVIRONMENT
+The server environment and configuration may be overridden according to the
+server configuration mechanism. Environment overrides are read from
+.IR /etc/fathom-server/environment .
+.SH EXIT STATUS
+.TP
+.B 0
+The operation completed successfully.
+.TP
+.B 1
+The operation failed.
+.TP
+.B 2
+The server has not been set up.
+.TP
+.B 3
+An internal error occurred.
+.TP
+.B 4
+Authentication failure.
+.TP
+.B 5
+The server could not bind to the requested port.
+.TP
+.B 7
+The server operation was cancelled.
+.TP
+.B 126
+An unknown error occurred.
+.SH BUGS
+Report bugs at <https://github.com/raven-computing/fathom/issues>.
+.SH AUTHOR
+Written by Phil Gaiser.
+.SH COPYRIGHT
+Copyright (C) 2026 Raven Computing
+.br
+This software is licensed under the Apache License, Version 2.0
+.SH SEE ALSO
+<https://docs.raven-computing.com/fathom/latest>

@@ -7,13 +7,14 @@ unset PYTHONHOME PYTHONPATH;
 RUNTIME="/usr/lib/fathom-server/current/bin/fathom-server";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";
 STATE_ROOT="/var/lib/fathom-server";
+CMD="$0";
 
 A_FATHOM_HOME="${STATE_ROOT}";
 export A_FATHOM_HOME;
 
 if [ ! -x "${RUNTIME}" ]; then
-  echo "fathom-server: The private Python runtime is not installed." >&2;
-  echo "fathom-server: Retry 'dpkg --configure fathom-server'." >&2;
+  echo "${CMD}: The private Python runtime is not installed." >&2;
+  echo "${CMD}: Retry 'dpkg --configure fathom-server'." >&2;
   exit 1;
 fi
 
@@ -21,15 +22,15 @@ help_or_version=false;
 for argument in "$@"; do
   case "${argument}" in
     "--working-directory"|--working-directory=* )
-      echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
-      echo "fathom-server: In this setup, the --working-directory option cannot be used." >&2;
-      echo "fathom-server: The managed working directory is '${STATE_ROOT}'." >&2;
+      echo "${CMD}: This Fathom server instance is managed by systemd." >&2;
+      echo "${CMD}: In this setup, the --working-directory option cannot be used." >&2;
+      echo "${CMD}: The managed working directory is '${STATE_ROOT}'." >&2;
       exit 1;
       ;;
     "--config-file"|--config-file=* )
-      echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
-      echo "fathom-server: In this setup, the --config-file option cannot be used." >&2;
-      echo "fathom-server: The managed configuration file is '${CONFIG_FILE}'." >&2;
+      echo "${CMD}: This Fathom server instance is managed by systemd." >&2;
+      echo "${CMD}: In this setup, the --config-file option cannot be used." >&2;
+      echo "${CMD}: The managed configuration file is '${CONFIG_FILE}'." >&2;
       exit 1;
       ;;
     "-?"|"--help"|"-#"|"--version")
@@ -42,9 +43,9 @@ if [ "${help_or_version}" != "true" ]; then
   current_uid="$(id -u 2>/dev/null || true)";
   current_user="$(id -un 2>/dev/null || true)";
   if [ "${current_uid}" != "0" ] && [ "${current_user}" != "fathom" ]; then
-    echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
-    echo "fathom-server: This command must be run under the 'fathom' service account." >&2;
-    echo "fathom-server: You may use command 'sudo -u fathom fathom-server ...'" >&2;
+    echo "${CMD}: This Fathom server instance is managed by systemd." >&2;
+    echo "${CMD}: This command must be run under the 'fathom' service account." >&2;
+    echo "${CMD}: You may use command 'sudo -u fathom fathom-server ...'" >&2;
     exit 1;
   fi
 fi

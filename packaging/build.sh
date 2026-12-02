@@ -107,5 +107,19 @@ for artifact_type in deb buildinfo changes; do
   fi
 done
 
-echo "Debian package: build/dist/$(basename "${deb_file}")";
+dist_deb="build/dist/$(basename "${deb_file}")";
+echo "Built Debian package: ${dist_deb}";
+
+if command -v lintian &> /dev/null; then
+  echo "Performing package checks";
+  if ! lintian --suppress-tags maintainer-script-calls-systemctl \
+      --tag-display-limit 0 "${dist_deb}"; then
+
+    echo "Package checks failed";
+    exit 1;
+  fi
+else
+  echo "WARNING: Lintian is not available. Skipping package checks.";
+fi
+
 exit 0;

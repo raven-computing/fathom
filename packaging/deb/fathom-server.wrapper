@@ -17,4 +17,24 @@ if [ ! -x "${RUNTIME}" ]; then
   exit 1;
 fi
 
+help_or_version=false;
+for argument in "$@"; do
+  case "${argument}" in
+    "-?"|"--help"|"-#"|"--version")
+      help_or_version=true;
+      ;;
+  esac
+done
+
+if [ "${help_or_version}" != "true" ]; then
+  current_uid="$(id -u 2>/dev/null || true)";
+  current_user="$(id -un 2>/dev/null || true)";
+  if [ "${current_uid}" != "0" ] && [ "${current_user}" != "fathom" ]; then
+    echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
+    echo "fathom-server: This command must be run under the 'fathom' service account." >&2;
+    echo "fathom-server: You may use command 'sudo -u fathom fathom-server ...'" >&2;
+    exit 1;
+  fi
+fi
+
 exec "${RUNTIME}" --working-directory "${STATE_ROOT}" --config-file "${CONFIG_FILE}" "$@";

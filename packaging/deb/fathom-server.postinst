@@ -132,12 +132,17 @@ case "${1:-}" in
 
   previous_target="";
   if [ -L "${PACKAGE_ROOT}/current" ]; then
-    previous_target="$(readlink "${PACKAGE_ROOT}/current")";
+    previous_target="$(readlink -f "${PACKAGE_ROOT}/current")";
+    case "${previous_target}" in
+      "${PACKAGE_ROOT}"/*) ;;
+      *) fail "The existing current symlink points outside ${PACKAGE_ROOT}";
+    esac
   fi
   new_target="${cleanup_stage}";
+  new_link="releases/$(basename "${new_target}")";
   link_stage="${PACKAGE_ROOT}/.current.$$";
   rm -f "${link_stage}";
-  ln -s "${new_target}" "${link_stage}";
+  ln -s "${new_link}" "${link_stage}";
   mv -Tf "${link_stage}" "${PACKAGE_ROOT}/current";
   cleanup_stage="";
 
@@ -149,7 +154,8 @@ case "${1:-}" in
     if ! deb-systemd-invoke start fathom-server.service; then
       if [ -n "${previous_target}" ]; then
         rm -f "${PACKAGE_ROOT}/current";
-        ln -s "${previous_target}" "${PACKAGE_ROOT}/current";
+        previous_link="${previous_target#"${PACKAGE_ROOT}/"}";
+        ln -s "${previous_link}" "${PACKAGE_ROOT}/current";
         deb-systemd-invoke start fathom-server.service || true;
         rm -rf -- "${new_target}";
       fi

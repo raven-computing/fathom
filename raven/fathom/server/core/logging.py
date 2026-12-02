@@ -81,7 +81,7 @@ def _setup_server_application_logging(args):
         handlers.append(LogHandlerCLI())
         formatters.append(
             LogFormatterCLI(
-                use_colours=(app_mode == ApplicationMode.DEVELOPMENT)
+                use_colours=(app_mode != ApplicationMode.TESTING)
             )
         )
 

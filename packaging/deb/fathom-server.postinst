@@ -5,7 +5,7 @@ set -eu;
 unset PYTHONHOME PYTHONPATH PIP_PREFIX PIP_TARGET PIP_USER;
 
 PACKAGE_ROOT="/usr/lib/fathom-server";
-RELEASE_ROOT="${PACKAGE_ROOT}/releases";
+RELEASE_ROOT="${PACKAGE_ROOT}/v";
 STATE_ROOT="/var/lib/fathom-server";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";
 ENV_FILE="/etc/fathom-server/environment";
@@ -139,7 +139,9 @@ case "${1:-}" in
     esac
   fi
   new_target="${cleanup_stage}";
-  new_link="releases/$(basename "${new_target}")";
+  release_dir="$(basename "$RELEASE_ROOT")";
+  new_target_base="$(basename "$new_target")";
+  new_link="${release_dir}/${new_target_base}";
   link_stage="${PACKAGE_ROOT}/.current.$$";
   rm -f "${link_stage}";
   ln -s "${new_link}" "${link_stage}";

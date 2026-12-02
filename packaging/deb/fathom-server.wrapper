@@ -20,6 +20,18 @@ fi
 help_or_version=false;
 for argument in "$@"; do
   case "${argument}" in
+    "--working-directory"|--working-directory=* )
+      echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
+      echo "fathom-server: In this setup, the --working-directory option cannot be used." >&2;
+      echo "fathom-server: The managed working directory is '${STATE_ROOT}'." >&2;
+      exit 1;
+      ;;
+    "--config-file"|--config-file=* )
+      echo "fathom-server: This Fathom server instance is managed by systemd." >&2;
+      echo "fathom-server: In this setup, the --config-file option cannot be used." >&2;
+      echo "fathom-server: The managed configuration file is '${CONFIG_FILE}'." >&2;
+      exit 1;
+      ;;
     "-?"|"--help"|"-#"|"--version")
       help_or_version=true;
       ;;

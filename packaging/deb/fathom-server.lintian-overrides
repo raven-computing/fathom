@@ -1,0 +1,3 @@
+# Used only to detect whether the service was running during an upgrade,
+# so it can be restored after the package files are replaced.
+fathom-server: maintainer-script-calls-systemctl [prerm:10]

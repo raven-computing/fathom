@@ -6,8 +6,6 @@
 # source tree is never modified and all debhelper-generated files remain
 # within the build directory.
 
-set -euo pipefail;
-
 USAGE="Usage: packaging/build.sh [--wheel-dir <PATH>]";
 
 wheel_dir="build/dist";
@@ -34,8 +32,13 @@ while (( $# > 0 )); do
   esac
 done
 
+if ! source ".global.sh"; then
+  echo "ERROR: Failed to source globals.";
+  exit 1;
+fi
+
 if ! command -v dpkg-buildpackage >/dev/null 2>&1; then
-  echo "Missing dpkg-buildpackage. Install the Debian development tools." >&2;
+  logE "Missing dpkg-buildpackage. Install the Debian development tools.";
   exit 1;
 fi
 
@@ -44,8 +47,8 @@ wheel_version="${project_version/-dev/.dev0}";
 debian_version="$(dpkg-parsechangelog --file packaging/deb/changelog -S Version)";
 expected_debian_version="${project_version/-dev/~dev}";
 if [ "${debian_version}" != "${expected_debian_version}" ]; then
-  echo "packaging/deb/changelog version '${debian_version}' does not match " \
-       "project version '${expected_debian_version}'." >&2;
+  logE "packaging/deb/changelog version '${debian_version}' does not match " \
+       "project version '${expected_debian_version}'.";
 
   exit 1;
 fi
@@ -54,8 +57,8 @@ base_wheel="${wheel_dir}/raven_fathom_base-${wheel_version}-py3-none-any.whl";
 server_wheel="${wheel_dir}/raven_fathom_server-${wheel_version}-py3-none-any.whl";
 for wheel in "${base_wheel}" "${server_wheel}"; do
   if [ ! -f "${wheel}" ]; then
-    echo "Required Fathom wheel is missing: ${wheel}" >&2;
-    echo "Build the Python distributions first with build.sh." >&2;
+    logE "Required Fathom wheel is missing: ${wheel}";
+    logE "Build the Python distributions first with build.sh.";
     exit 1;
   fi
 done
@@ -97,7 +100,7 @@ abs_wheel_dir="$(readlink -f "${staging_wheels}")";
 mkdir -p build/dist;
 deb_file="build/deb/fathom-server_${debian_version}_all.deb";
 if [ ! -f "${deb_file}" ]; then
-  echo "Expected package was not created: ${deb_file}" >&2;
+  logE "Expected package was not created: ${deb_file}";
   exit 1;
 fi
 for artifact_type in deb buildinfo changes; do
@@ -108,18 +111,18 @@ for artifact_type in deb buildinfo changes; do
 done
 
 dist_deb="build/dist/$(basename "${deb_file}")";
-echo "Built Debian package: ${dist_deb}";
+logI "Built Debian package: ${dist_deb}";
 
 if command -v lintian &> /dev/null; then
-  echo "Performing package checks";
+  logI "Performing package checks";
   if ! lintian --suppress-tags maintainer-script-calls-systemctl \
       --tag-display-limit 0 "${dist_deb}"; then
 
-    echo "Package checks failed";
+    logE "Package checks failed";
     exit 1;
   fi
 else
-  echo "WARNING: Lintian is not available. Skipping package checks.";
+  logW "WARNING: Lintian is not available. Skipping package checks.";
 fi
 
 exit 0;

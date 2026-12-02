@@ -61,8 +61,9 @@ case "${1:-}" in
 
   install -d -o root -g root -m 0755 "${RELEASE_ROOT}";
 
-  [ -x /usr/bin/python3 ] || fail "/usr/bin/python3 is not available";
-  /usr/bin/python3 -c \
+  PYTHON3="$(command -v python3 2>/dev/null)" || fail "python3 executable not found";
+  [ -n "${PYTHON3}" ] && [ -x "${PYTHON3}" ] || fail "python3 is not available";
+  "${PYTHON3}" -c \
       'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
       || fail "Python 3.11 or newer is required";
 
@@ -96,7 +97,7 @@ case "${1:-}" in
         tr -cd 'A-Za-z0-9._-'
   )";
   python_tag="$(
-    /usr/bin/python3 -c \
+    "${PYTHON3}" -c \
         'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")'
   )";
 
@@ -105,7 +106,7 @@ case "${1:-}" in
         "${RELEASE_ROOT}/${release_id}-py${python_tag}.XXXXXX"
   )";
   chmod 0755 "${cleanup_stage}";
-  /usr/bin/python3 -m venv "${cleanup_stage}" ||
+  "${PYTHON3}" -m venv "${cleanup_stage}" ||
       fail "Could not create the private Fathom virtual environment";
 
   "${cleanup_stage}/bin/python" -m pip install \

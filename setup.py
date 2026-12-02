@@ -46,6 +46,7 @@ if build_target == "base":
     exclude_namespaces.extend([
         "raven.fathom.client", "raven.fathom.client.*",
         "raven.fathom.server", "raven.fathom.server.*",
+        "raven.fathom.base.testing", "raven.fathom.base.testing.*",
     ])
 elif build_target == "client":
     exclude_namespaces.extend([

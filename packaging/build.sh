@@ -122,7 +122,7 @@ if command -v lintian &> /dev/null; then
     exit 1;
   fi
 else
-  logW "WARNING: Lintian is not available. Skipping package checks.";
+  logW "Lintian is not available. Skipping package checks.";
 fi
 
 exit 0;

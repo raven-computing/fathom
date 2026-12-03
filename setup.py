@@ -33,6 +33,8 @@ with open(os.path.join(COMPONENT_ROOT, "VERSION"), encoding="UTF-8") as f:
 build_target = os.environ.get("FATHOM_BUILD_TARGET")
 if build_target is None:
     print("Error: Missing build target argument")
+    print("Set the FATHOM_BUILD_TARGET environment variable to a target name")
+    print("Valid values are: 'base', 'client', 'server'")
     sys.exit(1)
 
 PACKAGE_NAME = f"raven-fathom-{build_target}"

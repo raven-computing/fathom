@@ -1,12 +1,12 @@
 #!/bin/bash
 # Build the Fathom server Debian meta-package.
 #
-# All Debian package source files live in packaging/deb/. The build is run
+# All Debian package source files live in pkg/deb/. The build is run
 # from a self-contained staging directory inside the build tree so that the
 # source tree is never modified and all debhelper-generated files remain
 # within the build directory.
 
-USAGE="Usage: packaging/build.sh [--wheel-dir <PATH>]";
+USAGE="Usage: pkg/build.sh [--wheel-dir <PATH>]";
 
 wheel_dir="build/dist";
 
@@ -44,10 +44,10 @@ fi
 
 project_version="$(tr -d '[:space:]' < VERSION)";
 wheel_version="${project_version/-dev/.dev0}";
-debian_version="$(dpkg-parsechangelog --file packaging/deb/changelog -S Version)";
+debian_version="$(dpkg-parsechangelog --file pkg/deb/changelog -S Version)";
 expected_debian_version="${project_version/-dev/~dev}";
 if [ "${debian_version}" != "${expected_debian_version}" ]; then
-  logE "packaging/deb/changelog version '${debian_version}' does not match " \
+  logE "pkg/deb/changelog version '${debian_version}' does not match " \
        "project version '${expected_debian_version}'.";
 
   exit 1;
@@ -66,10 +66,10 @@ done
 # Prepare a fresh, fully self-contained staging directory.
 #
 # dpkg-buildpackage requires a 'debian/' subdirectory in its working
-# directory, so we copy packaging/deb/ there.
+# directory, so we copy pkg/deb/ there.
 #
 # The debian/rules file and fathom-server.install reference paths of the
-# form 'packaging/deb/<file>' relative to the working directory, so we
+# form 'pkg/deb/<file>' relative to the working directory, so we
 # reproduce that sub-path inside the staging directory as well. This keeps
 # the rules and install files unchanged while isolating the build entirely
 # within the build tree.
@@ -77,9 +77,9 @@ staging="build/deb/stage";
 rm -rf "${staging}";
 mkdir -p "${staging}";
 
-cp -r packaging/deb "${staging}/debian";
-mkdir -p "${staging}/packaging";
-cp -r packaging/deb "${staging}/packaging/deb";
+cp -r pkg/deb "${staging}/debian";
+mkdir -p "${staging}/pkg";
+cp -r pkg/deb "${staging}/pkg/deb";
 cp -r man "${staging}/man";
 
 # Copy the wheels into the staging area and pass the path as an absolute

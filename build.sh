@@ -220,7 +220,7 @@ fi
 
 if [[ $ARG_NATIVE_PACKAGE == true ]]; then
   logI "Building Debian native installable package";
-  if ! bash packaging/build.sh --wheel-dir "${_DIST_DIRECTORY}"; then
+  if ! bash pkg/build.sh --wheel-dir "${_DIST_DIRECTORY}"; then
     logE "Failed to build Debian native package";
     exit 1;
   fi

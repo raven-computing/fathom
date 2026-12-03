@@ -10,11 +10,11 @@ override_dh_auto_install:
 	dh_install
 	test -n "$(FATHOM_DEBIAN_WHEEL_DIR)"
 	test -d "$(FATHOM_DEBIAN_WHEEL_DIR)"
-	install -D -m 0755 packaging/deb/fathom-server.wrapper \
+	install -D -m 0755 pkg/deb/fathom-server.wrapper \
 		debian/fathom-server/usr/bin/fathom-server
 	chmod 0755 debian/fathom-server/usr/bin/fathom-server
 	chmod 0600 debian/fathom-server/etc/fathom-server/environment
-	install -D -m 0644 packaging/deb/python-dependencies.txt \
+	install -D -m 0644 pkg/deb/python-dependencies.txt \
 		debian/fathom-server/usr/share/fathom-server/python-dependencies.txt
 	install -d -m 0755 \
 		debian/fathom-server/usr/share/fathom-server/wheels

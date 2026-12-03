@@ -1,3 +1,0 @@
-packaging/deb/fathom.cfg etc/fathom-server
-packaging/deb/environment etc/fathom-server
-man/fathom-server.1 usr/share/man/man1

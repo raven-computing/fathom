@@ -89,6 +89,8 @@ if ! source "setup.sh"; then
 fi
 
 readonly FILE_VERSION="VERSION";
+readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
+readonly SRC_REPO_URL="https://github.com/raven-computing/fathom";
 IS_DEV_VERSION=false;
 
 function read_version() {
@@ -132,6 +134,26 @@ function update_version() {
 
 function write_version() {
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
+
+  local debian_version="${NEW_VERSION/-dev/~dev}";
+  local changelog_content;
+  if [[ "$NEW_VERSION" == *-dev ]]; then
+    changelog_content="  * This is a development version.";
+  else
+    change_link="See [Changelog](${SRC_REPO_URL}/blob/v${NEW_VERSION_BASE}/CHANGELOG.md)."
+    changelog_content="  * This is a release version. ${change_link}";
+  fi
+  local changelog_date;
+  changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
+
+  local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
+  {
+    printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
+    printf '%s\n\n' "$changelog_content";
+    printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
+    cat "$FILE_DEBIAN_CHANGELOG";
+  } > "$changelog_tmp";
+  mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
 }
 
 function bump_version() {

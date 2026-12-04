@@ -16,7 +16,7 @@
 
 import logging
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Final
 
 import cherrypy
@@ -26,7 +26,7 @@ from raven.fathom.base import ApplicationContext, ApplicationMode
 from raven.fathom.base.context import ENV_VAR_FATHOM_DEBUG, _ENV_VAR_ENABLED
 from raven.fathom.base.context import APPLICATION_PROJECT_ID
 from raven.fathom.base.logging import LogManager, LogLevel
-from raven.fathom.base.logging import LogFormatterCLI
+from raven.fathom.base.logging import LogFormatterCLI, LogFormatterUTC
 from raven.fathom.base.logging import LogHandlerCLI, LogHandlerFile
 from raven.fathom.base.logging import Logger as BaseLogger
 from raven.fathom.server.cli.arguments import AppCommand
@@ -38,7 +38,7 @@ FATHOM_SERVER_LOGS_DIRECTORY_NAME: Final[str] = "logs"
 
 FATHOM_SERVER_LOG_FILE_NAME: Final[str] = f"{APPLICATION_PROJECT_ID}.log"
 
-FATHOM_LOG_FORMAT_TIMESTAMP: Final[str] = "%Y-%m-%dT%H:%M:%S"
+FATHOM_LOG_FORMAT_TIMESTAMP: Final[str] = "%Y-%m-%dT%H:%M:%SZ"
 
 
 class FathomLogHandlerFile(LogHandlerFile):
@@ -96,10 +96,29 @@ def _setup_server_application_logging(args):
 def _setup_server_cherrypy_logging(args):
     # pylint: disable=protected-access
     logger = cherrypy._cplogging.LogManager
-    logger.time = lambda self: datetime.now().strftime(
+
+    # Override CherryPy's error logger so timestamps are controlled by the
+    # handler formatters instead of being embedded in the log message.
+    def log_error(
+        manager,
+        msg="",
+        context="",
+        severity=logging.INFO,
+        traceback=False
+    ):
+        exc_info = cherrypy._cperror._exc_info() if traceback else None
+        message = " ".join(part for part in (context, msg) if part)
+        manager.error_log.log(
+            severity,
+            message,
+            exc_info=exc_info
+        )
+
+    logger.time = lambda self: datetime.now(timezone.utc).strftime(
         FATHOM_LOG_FORMAT_TIMESTAMP
     )
-    logger.access_log_format = "{t} {h} {r} {s} {b} {f} {a}"
+    logger.error = log_error # type: ignore
+    logger.access_log_format = "{h} {r} {s} {b} {f} {a}"
     log_dir = Logger.server_log_file_directory()
     cherrypy.log.access_file = str(log_dir / "access.log")
     cherrypy.log.error_file = str(log_dir / "server.log")
@@ -107,6 +126,24 @@ def _setup_server_cherrypy_logging(args):
     cherrypy.log.screen = (
         ctx.get_application_mode() == ApplicationMode.DEVELOPMENT
     )
+
+    for log in (cherrypy.log.error_log, cherrypy.log.access_log):
+        assert log is not None
+        for handler in log.handlers:
+            handler_type = getattr(handler, "_cpbuiltin", None)
+            if handler_type == "screen":
+                handler.setFormatter(
+                    logging.Formatter(
+                        "%(asctime)s %(message)s",
+                        datefmt="%Y-%m-%dT%H:%M:%S"
+                    )
+                )
+            elif handler_type == "file":
+                handler.setFormatter(
+                    LogFormatterUTC(
+                        fmt="%(asctime)s %(message)s"
+                    )
+                )
 
 
 def setup_server_logging(args):
@@ -131,7 +168,7 @@ def shutdown_loggers():
     LogManager().shutdown_loggers([FATHOM_SERVER_LOGGER_NAME])
 
 
-class LogFormatterServerApp(logging.Formatter):
+class LogFormatterServerApp(LogFormatterUTC):
     """A `logging.Formatter` used for server applications."""
 
     MSG_FORMAT: Final = "%(message)s"
@@ -164,7 +201,7 @@ class LogFormatterServerApp(logging.Formatter):
             level=symbol,
             msg_format=msg_format
         )
-        return logging.Formatter(
+        return LogFormatterUTC(
             format_str,
             datefmt=FATHOM_LOG_FORMAT_TIMESTAMP
         )

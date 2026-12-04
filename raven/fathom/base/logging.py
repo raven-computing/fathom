@@ -18,6 +18,7 @@ import sys
 import logging
 import threading
 
+from datetime import datetime, timezone
 from typing import Union, Optional, overload
 from enum import IntEnum
 
@@ -80,6 +81,24 @@ class LogHandlerFile(logging.FileHandler):
 
     def __init__(self, file: File):
         super().__init__(filename=str(file.path), mode="a", encoding="UTF-8")
+
+
+class LogFormatterUTC(logging.Formatter):
+    """A `logging.Formatter` that renders timestamps in UTC Zulu time."""
+
+    def __init__(
+        self,
+        fmt="%(asctime)s %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%SZ"
+    ):
+        super().__init__(fmt, datefmt=datefmt)
+
+    def formatTime(self, record, datefmt=None):
+        ct = datetime.fromtimestamp(record.created, timezone.utc)
+        if datefmt:
+            return ct.strftime(datefmt)
+
+        return ct.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class LogFormatterCLI(logging.Formatter):

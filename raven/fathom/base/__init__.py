@@ -113,6 +113,7 @@ from .logging import log_stderr
 from .logging import LogLevel
 from .logging import Logger
 from .logging import LogFormatterCLI
+from .logging import LogFormatterUTC
 from .logging import LogHandlerCLI
 from .logging import LogHandlerFile
 from .package import PackageOperationException

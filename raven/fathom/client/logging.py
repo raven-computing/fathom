@@ -22,7 +22,7 @@ from raven.fathom.base import File
 from raven.fathom.base.context import APPLICATION_PROJECT_ID
 from raven.fathom.base.context import ENV_VAR_FATHOM_DEBUG, _ENV_VAR_ENABLED
 from raven.fathom.base.logging import LogManager, LogLevel
-from raven.fathom.base.logging import LogFormatterCLI
+from raven.fathom.base.logging import LogFormatterCLI, LogFormatterUTC
 from raven.fathom.base.logging import LogHandlerCLI, LogHandlerFile
 from raven.fathom.base.logging import Logger as BaseLogger
 
@@ -102,7 +102,7 @@ def setup_file_logger(args: "AppArgs"):
             FATHOM_CLIENT_LOGGER_NAME,
             _determine_log_level(args),
             LogHandlerFile(log_file_path),
-            LogFormatterCLI(use_colours=False),
+            LogFormatterUTC(),
         )
 
 

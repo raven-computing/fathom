@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Optional, Type, Final
 import peewee
 
 from raven.fathom.base import File
-from raven.fathom.base import LogFormatterCLI
+from raven.fathom.base import LogFormatterCLI, LogFormatterUTC
 from raven.fathom.base import LogHandlerCLI
 from raven.fathom.server.core.logging import Logger, FathomLogHandlerFile
 from raven.fathom.server.datastore.database import (
@@ -81,10 +81,8 @@ class DatabaseAccess:
         logger.addHandler(cli_handler)
         file_handler = FathomLogHandlerFile()
         file_handler.setFormatter(
-            LogFormatterCLI(
-                include_timestamp=True,
-                use_colours=False,
-                prefix=_LOG_FORMAT_PREFIX
+            LogFormatterUTC(
+                fmt=f"%(asctime)s {_LOG_FORMAT_PREFIX} %(message)s"
             )
         )
         logger.addHandler(file_handler)

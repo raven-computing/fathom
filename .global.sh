@@ -24,6 +24,7 @@ _DIST_DIRECTORY="build/dist"
 _RED="\033[0;31m";
 _GREEN="\033[0;32m";
 _BLUE="\033[1;34m";
+_CYAN="\033[1;36m";
 _ORANGE="\033[1;33m";
 _NC="\033[0m";
 

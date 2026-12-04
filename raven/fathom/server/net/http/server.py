@@ -291,10 +291,7 @@ class ServerHTTP:
                 "tools.staticdir.index": "index.html",
             }
         }
-        LOG.log(
-            f"Mounting static directory '{directory}' "
-            f"to path '{mount_path}'"
-        )
+        LOG.log(f"Mounting directory '{directory}' to path '{mount_path}'")
         cherrypy.tree.mount(None, mount_path, config)
 
     def _start_shutdown_monitor_thread(self):

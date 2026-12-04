@@ -163,6 +163,115 @@ function setup_virtual_env() {
   return 0;
 }
 
+function setup_dev_env() {
+  local devenv_dir="build/devel";
+  if [ -e "$devenv_dir" ]; then
+    logE "Development environment already exists at '${devenv_dir}'";
+    logE "Remove that directory if you want to create a new environment";
+    return 1;
+  fi
+  logI "Setting up the local development environment...";
+
+  local org_name="TestOrg";
+  local org_secret="secret";
+  local sys_passwd="fathom";
+  local admin_user="alpha";
+  local admin_passwd="alpha";
+  local project_id="test-project-1";
+  local project_name="Test Project 1";
+  local project_description="A Local Test Project";
+  printf "${org_name}
+${sys_passwd}
+${sys_passwd}
+${admin_user}
+${admin_passwd}
+${admin_passwd}
+${org_secret}\n" | bash test.sh --interactive server setup > /dev/null;
+  if (( $? != 0 )); then
+    logE "Failed to run server setup procedure";
+    return 1;
+  fi
+  if ! bash test.sh --interactive fathom setup config user > /dev/null; then
+    logE "Failed to run user configuration setup procedure";
+    return 1;
+  fi
+  if ! mkdir -p "${devenv_dir}/projects/${project_id}"; then
+    logE "Failed to create project test fixture directory";
+    return 1;
+  fi
+  if ! cp -R "tests/fixtures/res/projects/${project_id}" \
+             "${devenv_dir}/projects/${project_id}/site"; then
+    logE "Failed to copy project resource test fixture files";
+    return 1;
+  fi
+
+  local project_config="[Project]
+
+id=${project_id}
+
+name=${project_name}
+
+description=${project_description}
+
+version=1.0.0
+
+assets=site
+
+[Server]
+
+name=Local Development Server
+"
+  echo "$project_config" > "build/devel/projects/${project_id}/fathom.cfg";
+
+  local server_pid="";
+  ${_PYTHON_EXEC} -m raven.fathom.server serve &> /dev/null &
+  server_pid=$!;
+  sleep 2; # Give server time to start
+  if ! kill -0 "${server_pid}" 2> /dev/null; then
+    wait "${server_pid}" 2> /dev/null;
+    logE "Failed to start the Fathom server";
+    return 1;
+  fi
+
+  if ! bash test.sh --interactive client \
+      manage project create ${project_id} \
+      --name "${project_name}" \
+      --description "${project_description}" > /dev/null; then
+    kill -TERM "${server_pid}" 2> /dev/null;
+    wait "${server_pid}" 2> /dev/null;
+    logE "Failed to set up project";
+    return 1;
+  fi
+  if ! bash test.sh --interactive client \
+      manage user assign ${admin_user} ${project_id} > /dev/null; then
+    kill -TERM "${server_pid}" 2> /dev/null;
+    wait "${server_pid}" 2> /dev/null;
+    logE "Failed to assign user to project";
+    return 1;
+  fi
+  kill -TERM "${server_pid}" 2> /dev/null;
+  wait "${server_pid}" 2> /dev/null;
+  local example_cmd="deploy --project-directory build/devel/projects/${project_id}";
+  logI "Development environment setup completed.";
+  logI "";
+  logI "${devenv_dir}/${_CYAN}server${_NC}   -> contains the server working directory.";
+  logI "${devenv_dir}/${_CYAN}user${_NC}     -> contains the user home directory.";
+  logI "${devenv_dir}/${_CYAN}projects${_NC} -> contains the user project workspace directory.";
+  logI "";
+  logI "The server's system user password is: ${_CYAN}${sys_passwd}${_NC}";
+  logI "The shared secret of organisation ${_CYAN}${org_name}${_NC} is: ${_CYAN}${org_secret}${_NC}";
+  logI "The admin user ${_CYAN}${admin_user}${_NC} has password ${_CYAN}${admin_passwd}${_NC}";
+  logI "The admin user ${_CYAN}${admin_user}${_NC} is assigned to project ${_CYAN}${project_id}${_NC}";
+  logI "";
+  logI "You can now use interactive testing with this environment.";
+  logI "Start the server with:";
+  logI "  ./test.sh --interactive server";
+  logI "Then, for example, deploy resources:";
+  logI "  ./test.sh --interactive client ${example_cmd}";
+  logI "";
+  return 0;
+}
+
 # Source configurations
 if ! source ".global.sh"; then
   echo "ERROR: Failed to source globals.";

@@ -29,12 +29,13 @@ Options:
   [-i|--integration]   Execute integration tests.
 
   [--interactive]      <PROG> [args...]
-                       Starts either the client or server application for interactive testing.
-                       The <PROG> options argument is mandatory and must either
-                       be 'client' ('fathom') or 'server' ('fathom-server'). All optional arguments
-                       from [args...] are passed to the invoked application as is. If specified,
-                       this must be the last given option as all subsequent arguments will be
-                       interpreted as being part of the [args...] option argument.
+                       Starts the client or server application, or sets up a local development
+                       environment. The <PROG> option is mandatory and must be 'setup',
+                       'client' ('fathom'), or 'server' ('fathom-server'). Optional arguments
+                       are passed to the client or server application. If specified, this must be
+                       the last option as all subsequent arguments will be interpreted as being
+                       part of the [args...] option argument. The 'setup' option argument will
+                       create a local development environment with some basic test settings.
 
   [--isolated]         Execute the entire test process in an isolated Docker container.
 
@@ -227,6 +228,10 @@ if [[ $ARG_ALL == true ]]; then
 fi
 
 if [[ $ARG_INTERACTIVE == true ]]; then
+  if [[ "$app_prog" == "setup" ]]; then
+    setup_dev_env;
+    exit $?;
+  fi
   if [[ "$app_prog" == "fathom" ]]; then
     app_prog="client";
   fi
@@ -235,7 +240,7 @@ if [[ $ARG_INTERACTIVE == true ]]; then
   fi
   if [[ "$app_prog" != "client" && "$app_prog" != "server" ]]; then
     logE "Invalid first option argument to --interactive option.";
-    logE "Must either be 'client' ('fathom') or 'server' ('fathom-server')";
+    logE "Must either be 'client' ('fathom'), 'server' ('fathom-server') or 'setup'";
     exit 1;
   fi
 fi

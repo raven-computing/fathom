@@ -85,12 +85,17 @@ def setup_file_logger(args: "AppArgs"):
     Raises:
         FileIOException: If the log file could not be created.
     """
-    env = SystemEnvironment.instance()
-    base_dir = env.get_variable("XDG_STATE_HOME")
-    if not base_dir or not File(base_dir).path.is_absolute():
-        base_dir = env.get_home_path()
-        if base_dir:
-            base_dir /= ".local/state"
+    ctx = ApplicationContext.instance()
+    if ctx.get_application_mode() == ApplicationMode.DEVELOPMENT:
+        base_dir = ctx.get_working_directory() / File("user")
+        base_dir /= ".local/state"
+    else:
+        env = SystemEnvironment.instance()
+        base_dir = env.get_variable("XDG_STATE_HOME")
+        if not base_dir or not File(base_dir).path.is_absolute():
+            base_dir = env.get_home_path()
+            if base_dir:
+                base_dir /= ".local/state"
 
     if base_dir:
         base_dir = File(base_dir)
@@ -102,7 +107,9 @@ def setup_file_logger(args: "AppArgs"):
             FATHOM_CLIENT_LOGGER_NAME,
             _determine_log_level(args),
             LogHandlerFile(log_file_path),
-            LogFormatterUTC(),
+            LogFormatterUTC(
+                fmt="%(asctime)s [%(levelname)s] %(message)s"
+            ),
         )
 
 

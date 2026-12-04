@@ -24,7 +24,6 @@ from raven.fathom.base import TypeCheck
 from raven.fathom.base import Configuration, ConfigurationSection
 from raven.fathom.base import URL, URLAuthority
 from raven.fathom.base import InputPrompt
-from raven.fathom.base.context import APPLICATION_PROJECT_ID
 from raven.fathom.client.config import UserConfiguration, ProjectConfiguration
 from raven.fathom.client.logging import Logger
 from raven.fathom.client.exceptions import InvalidConfigurationException
@@ -170,7 +169,7 @@ def server_locator_to_url(locator: ServerLocator) -> URL:
     if locator.location is not None:
         url.path = locator.location
 
-    url.path += f"/{APPLICATION_PROJECT_ID}/{_SERVER_COMM_VERSION}"
+    url.path += f"/api/{_SERVER_COMM_VERSION}"
     return url
 
 

@@ -69,6 +69,22 @@ class ServerConfigurationSection(ConfigurationSectionKey):
         )
     )
 
+    DEPLOYMENT_SITE_SERVING_ENABLED = ConfigurationKey[bool](
+        "deployment.site.serving.enabled", bool, default=False,
+        description=(
+            "Whether to serve files from the deployment site directory "
+            "over HTTP."
+        )
+    )
+
+    DEPLOYMENT_SITE_PATH = ConfigurationKey[str](
+        "deployment.site.serving.path", str, default="/site",
+        description=(
+            "The HTTP URL path under which all files in the deployment site "
+            "directory should be served."
+        )
+    )
+
     ADDRESS_LISTEN = ConfigurationKey[str](
         "address.listen", str, default=DEFAULT_SERVER_ADDRESS_LISTEN,
         description=(

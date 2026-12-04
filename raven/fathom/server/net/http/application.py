@@ -20,6 +20,7 @@ by an `ServerHTTP`.
 
 import cherrypy
 
+from raven.fathom.base import File
 from raven.fathom.server.core.logging import ServerLogger
 
 
@@ -42,6 +43,15 @@ class ServerApplication:
             str: The root path, with a leading '/'.
         """
         return "/"
+
+    def static_directories(self) -> dict[str, File]:
+        """Gets static directories exposed by this application.
+
+        Returns:
+            dict[str, File]: A mapping from URL mount paths to directories
+                in the filesystem.
+        """
+        return {}
 
     def on_request_start(self):
         """Handles the start of a request.

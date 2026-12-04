@@ -52,7 +52,7 @@ class ServeCommand(ServerCommand):
         with CommandSignalHandler(self):
             config = ConfigurationManager().get_server_config()
             server = ServerHTTP(
-                FathomServer(),
+                FathomServer(config),
                 config,
                 self.args.ready_event,
                 self.args.shutdown_event

@@ -102,6 +102,12 @@ If `deployment.site.directory` is changed to a path outside
 `/var/lib/fathom-server`, add an equivalent systemd drop-in `ReadWritePaths`
 setting before starting the service.
 
+Committed deployment content is served at the HTTP URL path configured by
+`deployment.site.path` (by default, `/site`) when
+`deployment.site.serving.enabled` is set to `true`. Serving is disabled by
+default. For example, a file deployed as `project/1.0.0/index.html` is available below
+`http://<host>:8080/site/project/1.0.0/index.html`.
+
 ## Local administration
 
 All user and project management is performed through the client CLI.

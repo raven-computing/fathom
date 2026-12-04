@@ -14,10 +14,11 @@
 #
 """Functionality tests for the deployment feature."""
 
-from raven.fathom.base import File
 from raven.fathom.base import Project
+from raven.fathom.base import File, MethodHTTP, RequestHTTP, URL
 from raven.fathom.client.cli import ExitStatus
 from raven.fathom.client.config import ProjectConfiguration
+from raven.fathom.server.core.config import ConfigurationManager
 from raven.fathom.server.core.config import ServerConfiguration
 from raven.fathom.server.domain.deployment import (
     LATEST_LINKAGE_SYMLINK_FILENAME
@@ -84,6 +85,46 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         self.assertClientStdoutContains("Deployment SUCCESSFUL")
         self.assertServerIsRunning()
         self.assertProjectIsDeployedOnServer(self.project)
+
+    def test_deployed_resources_are_served_from_configured_site_path(self):
+        server_config = (
+            ConfigurationManager().create_default_server_config()
+        )
+        server_config[
+            ServerConfiguration.SERVER.DEPLOYMENT_SITE_SERVING_ENABLED
+        ] = True
+        self.server.save_server_configuration(server_config)
+        self.server.restart()
+
+        self.client.execute("deploy")
+        self.assertClientSuccess()
+
+        project = self.project
+        assert project.version is not None
+        url = URL(
+            f"http://localhost:{self.server.get_default_port()}"
+            f"/site/{project.identifier}/{project.version.identifier}"
+            "/index.html"
+        )
+        response = RequestHTTP(MethodHTTP.GET, url).send()
+
+        self.assertEqual(200, response.status)
+        self.assertIn("This is a test project", response.get_body_text())
+
+    def test_deployed_resources_are_not_served_by_default(self):
+        self.client.execute("deploy")
+        self.assertClientSuccess()
+
+        project = self.project
+        assert project.version is not None
+        url = URL(
+            f"http://localhost:{self.server.get_default_port()}"
+            f"/site/{project.identifier}/{project.version.identifier}"
+            "/index.html"
+        )
+        response = RequestHTTP(MethodHTTP.GET, url).send()
+
+        self.assertEqual(404, response.status)
 
     def test_client_cannot_overwrite_existing_deployment_by_default(self):
         self.client.execute("deploy")

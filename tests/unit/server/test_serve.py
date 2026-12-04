@@ -16,7 +16,7 @@
 
 from unittest.mock import patch
 
-from raven.fathom.base import Configuration, ConfigurationSection
+from raven.fathom.base import Configuration, ConfigurationSection, File
 from raven.fathom.server.cli.arguments import AppArgs
 from raven.fathom.server.cli.serve import ServeCommand
 from raven.fathom.server.core.config import ConfigurationManager
@@ -25,6 +25,7 @@ from raven.fathom.server.net.http.application import ServerApplication
 from raven.fathom.server.net.http.server import ServerHTTP
 from raven.fathom.server.net.defaults import DEFAULT_SERVER_ADDRESS_LISTEN
 from raven.fathom.server.net.defaults import DEFAULT_SERVER_PORT
+from raven.fathom.server.net.routes import FathomServer
 
 from tests.unit import TestCase
 from tests.unit.mocks import Mock
@@ -80,6 +81,40 @@ class TestServeCommand(TestCase):
 
         self.assertEqual(server.address, mock_addr)
         self.assertEqual(server.port, mock_port)
+
+    def test_default_deployment_site_path_is_configured(self):
+        config = ConfigurationManager().create_default_server_config()
+
+        self.assertEqual(
+            config[ServerConfiguration.SERVER.DEPLOYMENT_SITE_PATH],
+            "/site",
+        )
+        self.assertFalse(
+            config[
+                ServerConfiguration.SERVER.DEPLOYMENT_SITE_SERVING_ENABLED
+            ]
+        )
+
+    def test_fathom_server_does_not_expose_site_by_default(self):
+        config = ConfigurationManager().create_default_server_config()
+
+        self.assertEqual(FathomServer(config).static_directories(), {})
+
+    def test_fathom_server_exposes_site_when_enabled(self):
+        config = ConfigurationManager().create_default_server_config()
+        config[
+            ServerConfiguration.SERVER.DEPLOYMENT_SITE_SERVING_ENABLED
+        ] = True
+        config[ServerConfiguration.SERVER.DEPLOYMENT_SITE_PATH] = "/assets"
+        site_directory = File("/testing/deployment")
+        config[
+            ServerConfiguration.SERVER.DEPLOYMENT_SITE_DIRECTORY
+        ] = site_directory
+
+        self.assertEqual(
+            FathomServer(config).static_directories(),
+            {"/assets": site_directory},
+        )
 
     def test_cancel_stops_assigned_server(self):
         command = ServeCommand(AppArgs())

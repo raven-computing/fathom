@@ -32,6 +32,7 @@ import cherrypy
 
 from raven.fathom.base import SystemEnvironment, OperatingSystem
 from raven.fathom.base import Configuration
+from raven.fathom.base import URL, InvalidURLException
 from raven.fathom.base import ApplicationContext, ApplicationMode
 from raven.fathom.server.core.config import ServerConfiguration
 from raven.fathom.server.core.logging import ServerLogger
@@ -171,6 +172,7 @@ class ServerHTTP:
             self._app.on_request_processed
         )
         cherrypy.tree.mount(self._app, app_root_path, config)
+        self._mount_static_directories(app_root_path)
         cherrypy.engine.subscribe("before_request", self._app.on_request_start)
         cherrypy.engine.subscribe("after_request", self._app.on_request_end)
         LOG.log("Starting HTTP engine")
@@ -229,6 +231,71 @@ class ServerHTTP:
             key,
             or_raise=HTTPServerStartException
         )
+
+    def _mount_static_directories(self, app_root_path: str):
+        for mount_path, directory in self._app.static_directories().items():
+            if not directory.is_directory():
+                raise HTTPServerStartException(
+                    "Specified static directory "
+                    f"is not a valid directory: '{directory}'"
+                )
+
+            self._mount_static_directory(mount_path, directory, app_root_path)
+
+    def _mount_static_directory(self, mount_path, directory, app_root_path):
+        mount_path = mount_path.strip()
+        if not mount_path:
+            raise HTTPServerStartException(
+                "A static directory HTTP path cannot be empty"
+            )
+
+        try:
+            parsed_path = URL(mount_path)
+        except (InvalidURLException, ValueError) as error:
+            raise HTTPServerStartException(
+                f"Invalid static directory HTTP path: '{mount_path}'"
+            ) from error
+
+        if (
+            parsed_path.scheme
+            or not parsed_path.authority.is_empty()
+            or parsed_path.query
+            or parsed_path.fragment
+        ):
+            raise HTTPServerStartException(
+                "A static directory HTTP path must be a URL path without "
+                "a scheme, host, query string, or fragment"
+            )
+
+        path_parts = parsed_path.path.split("/")
+        if any(part in (".", "..") for part in path_parts):
+            raise HTTPServerStartException(
+                "A static directory HTTP path must not contain traversal "
+                "segments"
+            )
+
+        mount_path = "/" + "/".join(
+            part for part in path_parts if part
+        )
+
+        if mount_path == app_root_path:
+            raise HTTPServerStartException(
+                "The static directory HTTP path conflicts with the "
+                f"application endpoint path '{app_root_path}'"
+            )
+
+        config = {
+            "/": {
+                "tools.staticdir.on": True,
+                "tools.staticdir.dir": str(directory.path),
+                "tools.staticdir.index": "index.html",
+            }
+        }
+        LOG.log(
+            f"Mounting static directory '{directory}' "
+            f"to path '{mount_path}'"
+        )
+        cherrypy.tree.mount(None, mount_path, config)
 
     def _start_shutdown_monitor_thread(self):
         thread_name = "ShutdownMonitor"

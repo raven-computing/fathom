@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""HTTP-controller-specific utilities.
+"""HTTP-controller-specific utilities and CherryPy tools.
 
 Provides the `@fathom_client_request` and `@fathom_server_response` decorators
 which handle the serialization and deserialization of HTTP-based client
@@ -24,7 +24,10 @@ serialized into the used HTTP format.
 Validation is performed by the decorators.
 """
 
+import urllib.parse
+
 from functools import wraps
+from pathlib import Path
 from typing import Union, Final
 
 import cherrypy
@@ -44,6 +47,10 @@ from raven.fathom.server.net.http.auth import decode_client_auth_header
 
 
 LOG = Logger.get()
+
+STATIC_DIRECTORY_REDIRECT_CONFIG_PREFIX: Final[str] = (
+    "tools.fathom_staticdir_redirect"
+)
 
 _INTERACTION_CONTENT_TYPE: Final[str] = "application/json"
 
@@ -264,9 +271,41 @@ class _ResponseProcessorHTTP(cherrypy.Tool):
         response.headers["Content-Type"] = _INTERACTION_CONTENT_TYPE
 
 
+def _redirect_static_directory_without_trailing_slash(
+    directory: str,
+    index: str
+):
+    request = cherrypy.serving.request
+    request_path = request.path_info
+    if request_path.endswith("/"):
+        return
+
+    directory_path = Path(directory).resolve()
+    requested_path = directory_path.joinpath(
+        *urllib.parse.unquote(request_path).lstrip("/").split("/")
+    ).resolve()
+    if not requested_path.is_relative_to(directory_path):
+        return
+
+    if requested_path.is_dir() and (requested_path / index).is_file():
+        location = cherrypy.url(
+            request_path + "/",
+            request.query_string
+        )
+        raise cherrypy.HTTPRedirect(
+            location,
+            status=StatusHTTP.MOVED_PERMANENTLY
+        )
+
+
 # Register tools with CherryPy
 cherrypy.tools.fathom_request = _RequestProcessorHTTP()
 cherrypy.tools.fathom_response = _ResponseProcessorHTTP()
+cherrypy.tools.fathom_staticdir_redirect = cherrypy.Tool(
+    "before_handler",
+    _redirect_static_directory_without_trailing_slash,
+    priority=55
+)
 
 # Expose tools
 fathom_client_request = cherrypy.tools.fathom_request # type: ignore

@@ -38,6 +38,9 @@ from raven.fathom.server.core.config import ServerConfiguration
 from raven.fathom.server.core.logging import ServerLogger
 from raven.fathom.server.core.exceptions import FathomServerException
 from raven.fathom.server.net.http.application import ServerApplication
+from raven.fathom.server.net.http.decorators import (
+    STATIC_DIRECTORY_REDIRECT_CONFIG_PREFIX
+)
 
 
 LOG = ServerLogger.get()
@@ -289,6 +292,13 @@ class ServerHTTP:
                 "tools.staticdir.on": True,
                 "tools.staticdir.dir": str(directory.path),
                 "tools.staticdir.index": "index.html",
+                f"{STATIC_DIRECTORY_REDIRECT_CONFIG_PREFIX}.on": True,
+                (
+                    f"{STATIC_DIRECTORY_REDIRECT_CONFIG_PREFIX}.directory"
+                ): str(directory.path),
+                f"{STATIC_DIRECTORY_REDIRECT_CONFIG_PREFIX}.index": (
+                    "index.html"
+                ),
             }
         }
         LOG.log(f"Mounting directory '{directory}' to path '{mount_path}'")

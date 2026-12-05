@@ -111,6 +111,36 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         self.assertEqual(200, response.status)
         self.assertIn("This is a test project", response.get_body_text())
 
+    def test_deployed_directory_url_redirects_to_trailing_slash(self):
+        server_config = (
+            ConfigurationManager().create_default_server_config()
+        )
+        server_config[
+            ServerConfiguration.SERVER.DEPLOYMENT_SITE_SERVING_ENABLED
+        ] = True
+        self.server.save_server_configuration(server_config)
+        self.server.restart()
+
+        self.client.execute("deploy")
+        self.assertClientSuccess()
+
+        project = self.project
+        assert project.version is not None
+        path = (
+            f"/site/{project.identifier}/{project.version.identifier}"
+        )
+        url = URL(
+            f"http://localhost:{self.server.get_default_port()}{path}"
+        )
+        request = RequestHTTP.get(url)
+        request.follow_redirects = False
+        response = request.send()
+
+        self.assertEqual(301, response.status)
+        location = response.get_headers().get("Location")
+        assert location is not None
+        self.assertTrue(location.endswith(path + "/"))
+
     def test_deployed_resources_are_not_served_by_default(self):
         self.client.execute("deploy")
         self.assertClientSuccess()

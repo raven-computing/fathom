@@ -452,6 +452,7 @@ class RequestHTTP:
         self._headers: dict[str, str] = {}
         self._body = None
         self._timeout = RequestHTTP.DEFAULT_TIMEOUT
+        self._follow_redirects = True
 
     @property
     def method(self) -> MethodHTTP:
@@ -479,6 +480,16 @@ class RequestHTTP:
             )
 
         self._timeout = value
+
+    @property
+    def follow_redirects(self) -> bool:
+        """Whether HTTP redirection responses should be followed."""
+        return self._follow_redirects
+
+    @follow_redirects.setter
+    def follow_redirects(self, value: bool):
+        TypeCheck.require_prop(value, bool, "follow_redirects")
+        self._follow_redirects = value
 
     def get_headers(self) -> dict[str, str]:
         """Gets the request HTTP headers.
@@ -571,6 +582,7 @@ class RequestHTTP:
             f"url={str(self._url)!r}, "
             f"timeout={self._timeout}, "
             f"headers={self._headers!r}, "
+            f"follow_redirects={self._follow_redirects!r}, "
             f"body_size={body_size}, "
             f"body_preview={body_preview!r}{body_suffix}"
             ")"

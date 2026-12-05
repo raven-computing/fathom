@@ -21,6 +21,12 @@ from raven.fathom.base.http import ConnectionHTTP, RequestHTTP, ResponseHTTP
 from raven.fathom.base.http import ResponseStatusHTTP, ConnectionException
 
 
+class _NoRedirectHTTPHandler(urllib.request.HTTPRedirectHandler):
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class ConnectionHTTPImpl(ConnectionHTTP):
     """Implementation of `ConnectionHTTP` using urllib."""
 
@@ -54,7 +60,12 @@ class ConnectionHTTPImpl(ConnectionHTTP):
             method=request.method,
         )
         timeout_seconds = request.timeout / 1_000
-        with urllib.request.urlopen(req, timeout=timeout_seconds) as response:
+        opener = (
+            urllib.request.build_opener()
+            if request.follow_redirects
+            else urllib.request.build_opener(_NoRedirectHTTPHandler())
+        )
+        with opener.open(req, timeout=timeout_seconds) as response:
             return self._create_response_obj_from(response)
 
     def _create_response_obj_from(self, urllib_resp):

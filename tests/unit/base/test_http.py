@@ -187,6 +187,15 @@ class TestRequestHTTP(TestCase):
         with self.assertRaises(ValueError):
             request.timeout = -1
 
+    def test_follow_redirects_default_value(self):
+        request = RequestHTTP(MethodHTTP.GET, self.url)
+        self.assertTrue(request.follow_redirects)
+
+    def test_follow_redirects_setter_updates_value(self):
+        request = RequestHTTP(MethodHTTP.GET, self.url)
+        request.follow_redirects = False
+        self.assertFalse(request.follow_redirects)
+
     def test_get_headers_returns_empty_dict_initially(self):
         request = RequestHTTP(MethodHTTP.GET, self.url)
         self.assertEqual(request.get_headers(), {})

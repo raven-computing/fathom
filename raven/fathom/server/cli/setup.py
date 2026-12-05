@@ -16,6 +16,7 @@
 
 from raven.fathom.base import InputPrompt
 from raven.fathom.base import SecretToken
+from raven.fathom.base import User
 from raven.fathom.base import log_stdout
 from raven.fathom.base.context import APPLICATION_NAME
 from raven.fathom.server.cli.command import ServerCommand
@@ -138,7 +139,12 @@ class SetupCommand(ServerCommand):
         LOG.i("Creating system user '%s'", SYSTEM_USER_IDENTIFIER)
         user_manager.create_system_user(SYSTEM_USER_IDENTIFIER, system_password)
         LOG.i("Creating initial administrator '%s'", admin_identifier)
-        user_manager.create_initial_admin(admin_identifier, admin_password)
+        user_manager.create_initial_admin(
+            User(
+                identifier=admin_identifier,
+                password=admin_password,
+            )
+        )
         LOG.i("Server setup completed")
         LOG.i("You may now start the server")
         return ExitStatus.SUCCESS

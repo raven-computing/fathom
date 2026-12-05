@@ -154,7 +154,9 @@ class TestUserManager(TestCase):
     def test_create_initial_admin_creates_active_administrator(self):
         self.ds.users().find_by_identifier.return_value = None
 
-        self.manager.create_initial_admin("admin1", "secret")
+        self.manager.create_initial_admin(
+            User(identifier="admin1", name="Admin One", password="secret")
+        )
 
         const_pass_auth = (
             self.authenticator.constitute_password_authentication
@@ -165,19 +167,22 @@ class TestUserManager(TestCase):
             self.ds.users().create_new_user.call_args[0][0]
         )
         self.assertEqual(created_record.identifier, "admin1")
+        self.assertEqual(created_record.name, "Admin One")
         self.assertEqual(created_record.role, UserRole.ADMINISTRATOR)
         self.assertEqual(created_record.state, UserState.ACTIVE)
 
     def test_create_initial_admin_rejects_empty_identifier(self):
         with self.assertRaises(InvalidUserRequestException) as raised:
-            self.manager.create_initial_admin("", "secret")
+            self.manager.create_initial_admin(
+                User(identifier="", password="secret")
+            )
 
         self.assertIn("identifier must not be empty", str(raised.exception))
         self.ds.users().create_new_user.assert_not_called()
 
     def test_create_initial_admin_rejects_empty_password(self):
         with self.assertRaises(InvalidUserRequestException) as raised:
-            self.manager.create_initial_admin("admin1", "")
+            self.manager.create_initial_admin(User(identifier="admin1"))
 
         self.assertIn("password must not be empty", str(raised.exception))
         self.ds.users().create_new_user.assert_not_called()
@@ -188,7 +193,9 @@ class TestUserManager(TestCase):
         )
 
         with self.assertRaises(UserAlreadyExistsException):
-            self.manager.create_initial_admin("admin1", "secret")
+            self.manager.create_initial_admin(
+                User(identifier="admin1", password="secret")
+            )
 
         self.ds.users().create_new_user.assert_not_called()
 

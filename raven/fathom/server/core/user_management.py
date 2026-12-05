@@ -247,7 +247,7 @@ class UserManager:
                 "An internal error has occurred."
             ) from ex
 
-    def create_initial_admin(self, identifier: str, password: str):
+    def create_initial_admin(self, user: User):
         """Creates the first active Administrator during server setup.
 
         This method bypasses the normal onboarding flow and creates an
@@ -255,32 +255,31 @@ class UserManager:
         during the initial setup procedure.
 
         Args:
-            identifier (str): The unique identifier for the administrator.
-            password (str): The plain-text password for the administrator.
+            user (User): The administrator account to create.
 
         Raises:
             UserManagementException: If the administrator cannot be created.
         """
-        if not identifier:
+        if not user.identifier:
             raise InvalidUserRequestException(
                 "Administrator identifier must not be empty"
             )
 
-        if not password:
+        if not user.password:
             raise InvalidUserRequestException(
                 "Administrator password must not be empty"
             )
 
-        if self._ds.users().find_by_identifier(identifier) is not None:
+        if self._ds.users().find_by_identifier(user.identifier) is not None:
             raise UserAlreadyExistsException(
-                f"Cannot create administrator '{identifier}'. "
+                f"Cannot create administrator '{user.identifier}'. "
                 "User already exists"
             )
 
         user_record = UserModel(
-            identifier=identifier,
-            name=identifier,
-            password=password,
+            identifier=user.identifier,
+            name=user.name or user.identifier,
+            password=user.password,
             role=UserRole.ADMINISTRATOR,
             state=UserState.ACTIVE,
         )
@@ -289,7 +288,7 @@ class UserManager:
             self._ds.users().create_new_user(user_record)
         except FailedCreateQueryException as ex:
             raise UserInternalException(
-                f"Failed to create initial administrator '{identifier}'. "
+                f"Failed to create initial administrator '{user.identifier}'. "
                 "An internal error has occurred."
             ) from ex
 

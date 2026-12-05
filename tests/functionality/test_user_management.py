@@ -159,6 +159,7 @@ class TestServerUserManagementCLI(TestCase):
             "system-pass",
             "system-pass",
             "initial-admin",
+            "Initial Admin",
             "secret-password",
             "secret-password",
             "my-shared-secret",

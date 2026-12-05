@@ -175,7 +175,8 @@ function setup_dev_env() {
   local org_name="TestOrg";
   local org_secret="secret";
   local sys_passwd="fathom";
-  local admin_user="alpha";
+  local admin_user_id="alpha";
+  local admin_user_name="Administrator";
   local admin_passwd="alpha";
   local project_id="test-project-1";
   local project_name="Test Project 1";
@@ -183,7 +184,8 @@ function setup_dev_env() {
   printf "${org_name}
 ${sys_passwd}
 ${sys_passwd}
-${admin_user}
+${admin_user_id}
+${admin_user_name}
 ${admin_passwd}
 ${admin_passwd}
 ${org_secret}\n" | bash test.sh --interactive server setup > /dev/null;
@@ -243,7 +245,7 @@ name=Local Development Server
     return 1;
   fi
   if ! bash test.sh --interactive client \
-      manage user assign ${admin_user} ${project_id} > /dev/null; then
+      manage user assign ${admin_user_id} ${project_id} > /dev/null; then
     kill -TERM "${server_pid}" 2> /dev/null;
     wait "${server_pid}" 2> /dev/null;
     logE "Failed to assign user to project";
@@ -260,8 +262,8 @@ name=Local Development Server
   logI "";
   logI "The server's system user password is: ${_CYAN}${sys_passwd}${_NC}";
   logI "The shared secret of organisation ${_CYAN}${org_name}${_NC} is: ${_CYAN}${org_secret}${_NC}";
-  logI "The admin user ${_CYAN}${admin_user}${_NC} has password ${_CYAN}${admin_passwd}${_NC}";
-  logI "The admin user ${_CYAN}${admin_user}${_NC} is assigned to project ${_CYAN}${project_id}${_NC}";
+  logI "The admin user ${_CYAN}${admin_user_id}${_NC} has password ${_CYAN}${admin_passwd}${_NC}";
+  logI "The admin user ${_CYAN}${admin_user_id}${_NC} is assigned to project ${_CYAN}${project_id}${_NC}";
   logI "";
   logI "You can now use interactive testing with this environment.";
   logI "Start the server with:";

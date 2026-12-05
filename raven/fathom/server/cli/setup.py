@@ -110,6 +110,11 @@ class SetupCommand(ServerCommand):
             "Username: ",
             validator=_validate_non_empty
         )
+        LOG.i("Please enter the display name for the user.")
+        admin_name = prompt.read(
+            "Name: ",
+            validator=_validate_non_empty
+        )
         admin_password = _prompt_password_pair(prompt)
 
         LOG.i("")
@@ -142,6 +147,7 @@ class SetupCommand(ServerCommand):
         user_manager.create_initial_admin(
             User(
                 identifier=admin_identifier,
+                name=admin_name,
                 password=admin_password,
             )
         )

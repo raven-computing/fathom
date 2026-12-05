@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING
 
 from raven.fathom.base import Configuration
 from raven.fathom.base import InputPrompt
-from raven.fathom.server.core.config import ServerConfiguration
 from raven.fathom.server.datastore import DatabaseManager, DatabaseException
 from raven.fathom.server.core.logging import LogLevel, Logger
 from raven.fathom.server.security import UserAuthenticator
@@ -109,12 +108,6 @@ def _setup_post_update():
         )
 
 
-def _apply_args_to_config(args: "AppArgs", config: Configuration):
-    if args.port is not None:
-        LOG.d("Applying server port from command-line args: %d", args.port)
-        config[ServerConfiguration.SERVER.PORT_LISTEN] = args.port
-
-
 def setup_application(args: "AppArgs", config: Configuration):
     """Runs startup setup steps required before command execution."""
     LOG.d("Executing application setup procedures")
@@ -122,7 +115,6 @@ def setup_application(args: "AppArgs", config: Configuration):
         _setup_database()
         _setup_filesystem(config)
         _setup_post_update()
-        _apply_args_to_config(args, config)
     except Exception as ex:
         LOG.e("An error occurred during application startup")
         raise ApplicationSetupException("Application setup error") from ex

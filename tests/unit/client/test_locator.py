@@ -204,7 +204,7 @@ class TestLoadServerLocator(TestCase, ConfigurationFixture):
         self.assertEqual(locator.server_name, "Test Server")
         self.assertEqual(locator.domain, "localhost")
         self.assertFalse(locator.secure_connection)
-        self.assertEqual(locator.port, 8080)
+        self.assertEqual(locator.port, 8081)
         self.assertIsNone(locator.location)
 
     def test_project_domain_overrides_user_domain(self):
@@ -458,7 +458,7 @@ class TestLoadServerLocator(TestCase, ConfigurationFixture):
         )
 
         self.assertEqual(locator.domain, "localhost")
-        self.assertEqual(locator.port, 8080)
+        self.assertEqual(locator.port, 8081)
         self.assertFalse(locator.secure_connection)
         self.assertIsNone(locator.location)
 
@@ -474,7 +474,7 @@ class TestLoadServerLocator(TestCase, ConfigurationFixture):
         )
 
         self.assertEqual(locator.domain, "localhost")
-        self.assertEqual(locator.port, 8080)
+        self.assertEqual(locator.port, 8081)
         self.assertFalse(locator.secure_connection)
         self.assertIsNone(locator.location)
 

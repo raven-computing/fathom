@@ -14,6 +14,8 @@
 #
 """Test fixtures for application configurations."""
 
+from typing import Final
+
 from raven.fathom.base import Configuration, ConfigurationSection
 from raven.fathom.base import ConfigurationLoader
 from raven.fathom.base import File
@@ -21,6 +23,9 @@ from raven.fathom.client.config import UserConfiguration, ProjectConfiguration
 from raven.fathom.server.net.defaults import DEFAULT_SERVER_PORT
 
 from tests.common import FathomTestFixture
+
+
+DEFAULT_SERVER_PORT_TESTING: Final[int] = DEFAULT_SERVER_PORT + 1
 
 
 class ConfigurationFixture(FathomTestFixture):
@@ -41,7 +46,7 @@ class ConfigurationFixture(FathomTestFixture):
         server_1[UserConfiguration.SERVER.DOMAIN] = "localhost"
         server_1[UserConfiguration.SERVER.USERNAME] = "alpha"
         server_1[UserConfiguration.SERVER.PASSWORD] = "alpha"
-        server_1[UserConfiguration.SERVER.PORT] = DEFAULT_SERVER_PORT
+        server_1[UserConfiguration.SERVER.PORT] = DEFAULT_SERVER_PORT_TESTING
         server_1[UserConfiguration.SERVER.TRANSPORT_SECURE] = False
         config.add_section(server_1)
         return config

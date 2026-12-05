@@ -19,6 +19,7 @@ the entire test suite.
 """
 
 from .config import ConfigurationFixture
+from .config import DEFAULT_SERVER_PORT_TESTING
 from .interaction import ClientServerInteractionFixture
 from .package import PackageFixture
 from .project import ProjectFixture

@@ -82,6 +82,33 @@ class TestServeCommand(TestCase):
         self.assertEqual(server.address, mock_addr)
         self.assertEqual(server.port, mock_port)
 
+    def test_command_line_port_overrides_reloaded_configuration(self):
+        manager = ConfigurationManager()
+        manager.load_configs(AppArgs(port=8081))
+        configurations = [
+            manager.create_default_server_config(),
+            manager.create_default_server_config(),
+        ]
+
+        with patch.object(
+            manager,
+            "_load_server_config",
+            side_effect=configurations,
+        ) as load_mock:
+            first = manager.get_server_config()
+            second = manager.get_server_config()
+
+        self.assertIsNot(first, second)
+        self.assertEqual(
+            first[ServerConfiguration.SERVER.PORT_LISTEN],
+            8081,
+        )
+        self.assertEqual(
+            second[ServerConfiguration.SERVER.PORT_LISTEN],
+            8081,
+        )
+        self.assertEqual(load_mock.call_count, 2)
+
     def test_default_deployment_site_path_is_configured(self):
         config = ConfigurationManager().create_default_server_config()
 

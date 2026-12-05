@@ -44,9 +44,9 @@ from raven.fathom.server.cli import ExitStatus as ServerExitStatus
 from raven.fathom.server.core.config import ConfigurationManager
 from raven.fathom.server.datastore import DatabaseManager
 from raven.fathom.server.dao.api import DataAccess
-from raven.fathom.server.net.defaults import DEFAULT_SERVER_PORT
 from raven.fathom.server.net.defaults import SERVER_ROOT_PATH_V1
 
+from tests.fixtures import DEFAULT_SERVER_PORT_TESTING
 from tests.functionality._env import ClientEnvironment, ServerEnvironment
 
 
@@ -354,6 +354,9 @@ class ServerDriver:
     `shutdown()`. The `TestCase` base class takes care of starting a
     fresh server before each test method and shutting it down after
     that method completes.
+    The test server uses a separate port to avoid conflicts with other running
+    server instances so that tests can run in parallel to a running
+    development server.
     """
 
     def __init__(self, env: ServerEnvironment):
@@ -467,12 +470,12 @@ class ServerDriver:
         return SERVER_ROOT_PATH_V1
 
     def get_default_port(self) -> int:
-        """Returns the network port used by the Fathom server by default.
+        """Returns the network port used by the Fathom server when testing.
 
         Returns:
-            int: The default server port.
+            int: The default server port used by the test server.
         """
-        return DEFAULT_SERVER_PORT
+        return DEFAULT_SERVER_PORT_TESTING
 
     def initialize_datastore(
         self,
@@ -540,7 +543,9 @@ class ServerDriver:
         exec_args = [
             "fathom-server",
             "--working-directory",
-            work_dir
+            work_dir,
+             "--port",
+             str(self.get_default_port()),
         ] + list(args)
 
         stdout_buffer = io.StringIO()
@@ -588,7 +593,9 @@ class ServerDriver:
         if args is None:
             args = []
 
-        exec_args = ["fathom-server"] + args + events
+        exec_args = [
+            "fathom-server", "--port", str(self.get_default_port())
+        ] + args + events
         self._proc = multiprocessing.Process(
             target=_invoke_server_main,
             name="Fathom-Server-1",

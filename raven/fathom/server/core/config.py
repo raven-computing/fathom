@@ -208,6 +208,7 @@ class ConfigurationManager:
 
             if self._config_app is None or not self._cache_enabled:
                 self._config_app = self._load_server_config()
+                self._apply_args_to_config(self._config_app)
 
         return self._config_app
 
@@ -268,6 +269,14 @@ class ConfigurationManager:
         default_config = self.create_default_server_config()
         self._store_default_config(config_dir, default_config)
         return default_config
+
+    def _apply_args_to_config(self, config: Configuration):
+        if self._args is not None and self._args.port is not None:
+            LOG.d(
+                "Applying server port from command-line args: %d",
+                self._args.port,
+            )
+            config[ServerConfiguration.SERVER.PORT_LISTEN] = self._args.port
 
     def _store_default_config(self, config_dir, default_config):
         if self._args is not None and self._args.create_default_config:

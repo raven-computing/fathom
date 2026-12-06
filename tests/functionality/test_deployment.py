@@ -15,7 +15,8 @@
 """Functionality tests for the deployment feature."""
 
 from raven.fathom.base import Project
-from raven.fathom.base import File, MethodHTTP, RequestHTTP, URL
+from raven.fathom.base import File
+from raven.fathom.base import MethodHTTP, RequestHTTP, StatusHTTP, URL
 from raven.fathom.client.cli import ExitStatus
 from raven.fathom.client.config import ProjectConfiguration
 from raven.fathom.server.core.config import ConfigurationManager
@@ -136,7 +137,7 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         request.follow_redirects = False
         response = request.send()
 
-        self.assertEqual(301, response.status)
+        self.assertEqual(StatusHTTP.MOVED_PERMANENTLY, response.status)
         location = response.get_headers().get("Location")
         assert location is not None
         self.assertTrue(location.endswith(path + "/"))

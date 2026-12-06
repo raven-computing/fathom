@@ -426,6 +426,28 @@ if [[ $ARG_FUNCTIONALITY == true ]]; then
     else
       logI "No client logs available";
     fi
+    if [[ "$GITHUB_ACTIONS" == "true" ]]; then
+      if [ -d "$server_logs" ]; then
+        server_app_log="${server_logs}/fathom.log";
+        if [ -s "$server_app_log" ]; then
+          logI "Server application logs:";
+          show_log_file "$server_app_log";
+          echo;
+        fi
+        server_access_log="${server_logs}/access.log";
+        if [ -s "$server_access_log" ]; then
+          logI "Server access logs:";
+          show_log_file "$server_access_log";
+          echo;
+        fi
+        server_engine_log="${server_logs}/server.log";
+        if [ -s "$server_engine_log" ]; then
+          logI "Server engine logs:";
+          show_log_file "$server_engine_log";
+          echo;
+        fi
+      fi
+    fi
     logE "Functionality tests have failed";
     exit 1;
   fi

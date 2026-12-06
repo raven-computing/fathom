@@ -294,7 +294,7 @@ def _redirect_static_directory_without_trailing_slash(
         )
         raise cherrypy.HTTPRedirect(
             location,
-            status=StatusHTTP.MOVED_PERMANENTLY
+            status=StatusHTTP.MOVED_PERMANENTLY.code
         )
 
 

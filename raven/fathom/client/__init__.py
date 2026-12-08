@@ -17,6 +17,28 @@
 This is the client API.
 """
 
+__all__ = [
+    "ENVIRONMENT_VARIABLE_USER_NAME",
+    "ENVIRONMENT_VARIABLE_USER_PASSWORD",
+    "ClientAuthentication",
+    "DeploymentResult",
+    "FathomDeployment",
+    "DeploymentException",
+    "DocumentationResource",
+    "DocsFile",
+    "DocsDir",
+    "ServerLocator",
+    "FATHOM_CLIENT_LOGGER_NAME",
+    "FathomClientException",
+    "FileSize",
+    "FileSizeUnit",
+    "FileSizeRange",
+    "UNBOUND_FILE_SIZE",
+    "FileFilter",
+    "Project",
+    "Version",
+]
+
 from raven.fathom.base import Dependencies as _Dependencies
 
 from .authentication import ENVIRONMENT_VARIABLE_USER_NAME

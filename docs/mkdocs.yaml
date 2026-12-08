@@ -38,5 +38,14 @@ plugins:
         options:
           docstring_style: google
           show_source: false
+          show_root_heading: true
+          show_root_full_path: false
+          show_symbol_type_heading: true
           docstring_options:
             returns_named_value: false
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.superfences

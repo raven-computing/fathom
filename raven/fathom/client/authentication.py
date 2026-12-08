@@ -32,10 +32,16 @@ LOG = Logger.get()
 ENVIRONMENT_VARIABLE_USER_NAME: Final[str] = (
     f"{APPLICATION_PROJECT_ID.upper()}_CLIENT_USERNAME"
 )
+"""The name of the environment variable to set when the client username should
+be specified through the system environment.
+"""
 
 ENVIRONMENT_VARIABLE_USER_PASSWORD: Final[str] = (
     f"{APPLICATION_PROJECT_ID.upper()}_CLIENT_PASSWORD"
 )
+"""The name of the environment variable to set when the client password should
+be specified through the system environment.
+"""
 
 
 ClientAuthentication: TypeAlias = ClientAuthenticationBase

@@ -19,7 +19,6 @@ This is the client API.
 
 from raven.fathom.base import FileSize
 from raven.fathom.base import FileSizeUnit
-from raven.fathom.base import Project, ProjectVersion
 from raven.fathom.base import Dependencies as _Dependencies
 
 from .authentication import ENVIRONMENT_VARIABLE_USER_NAME
@@ -39,6 +38,7 @@ from .filter import FileSizeUnit
 from .filter import FileSizeRange
 from .filter import UNBOUND_FILE_SIZE
 from .filter import FileFilter
+from .project import Project
 from .version import Version
 
 from ._provider import ClientProvider as _ProviderImpl

@@ -44,7 +44,7 @@ class ServerLocator:
 
     Attributes:
         domain (str): The domain of the server, e.g. "fathom.example.com".
-            Could also be specified by an IP address.
+            Could also be specified as an IP address.
         port (int): The port of the Fathom server. May be `None` to have
             the port chosen automatically by the client.
         location (str): The path location of the Fathom server under the

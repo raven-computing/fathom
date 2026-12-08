@@ -23,7 +23,7 @@ from raven.fathom.client.filter_loader import load_filters
 from raven.fathom.client.deployment import FathomDeployment
 from raven.fathom.client.locator import load_server_locator
 from raven.fathom.client.authentication import load_client_authentication
-from raven.fathom.client.project import load_client_project
+from raven.fathom.client.project import Project, load_client_project
 from raven.fathom.client.cli.command import ClientCommand
 from raven.fathom.client.cli.status import ExitStatus
 
@@ -97,7 +97,18 @@ class DeployCommand(ClientCommand):
                 location.server_name,
             )
         )
-        deployment.set_project(project)
+        project_version = ""
+        if project.version:
+            project_version = project.version.identifier
+
+        deployment.set_project(
+            Project(
+                identifier=project.identifier,
+                name=project.name,
+                description=project.description,
+                version=project_version,
+            )
+        )
         deployment.overwrite_existing = self.args.overwrite_existing
         deployment.add_resource(docs)
 

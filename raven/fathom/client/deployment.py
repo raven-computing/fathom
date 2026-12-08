@@ -18,6 +18,8 @@ from typing import Optional
 
 from raven.fathom.base import ClientDeploymentIntent
 from raven.fathom.base import PackageOperationException
+from raven.fathom.base import Project as ProjectBase
+from raven.fathom.base import ProjectVersion
 from raven.fathom.base import TypeCheck
 from raven.fathom.client.logging import Logger
 from raven.fathom.client.project import Project
@@ -212,7 +214,7 @@ class FathomDeployment:
 
         server = Server(self._location, self._client_authentication)
         intent = ClientDeploymentIntent(
-            project = self.get_project(),
+            project = self._get_project_base(),
             overwrite_existing = self._overwrite_existing,
         )
 
@@ -242,6 +244,18 @@ class FathomDeployment:
             raise DeploymentException(
                 "No project set for deployment"
             )
+
+    def _get_project_base(self) -> ProjectBase | None:
+        project = self.get_project()
+        if project is None:
+            return None
+
+        return ProjectBase(
+            identifier=project.identifier,
+            name=project.name,
+            description=project.description,
+            version=ProjectVersion(identifier=project.version),
+        )
 
     def _prepare_package(self):
         LOG.d("Preparing package for deployment")

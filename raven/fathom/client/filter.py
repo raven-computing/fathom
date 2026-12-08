@@ -49,9 +49,10 @@ def _filter_is_nonexistent(file: File):
     return not file.exists()
 
 
-# The constant value for marking a file size within
-# a `FileSizeRange` as unbounded.
 UNBOUND_FILE_SIZE: Final = None
+"""The constant value for marking a file size
+within a `FileSizeRange` as unbounded.
+"""
 
 # File-like
 F = TypeVar("F", bound=PathLike)

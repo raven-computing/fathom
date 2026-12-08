@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 FATHOM_CLIENT_LOGGER_NAME: Final[str] = (
     f"raven.{APPLICATION_PROJECT_ID}.client"
 )
+"""The name of the `logging.Logger` that the Fathom client uses."""
 
 
 def _determine_log_level(args: "AppArgs") -> LogLevel:

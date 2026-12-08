@@ -12,23 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Implements a function to retrieve project details."""
+"""Implements a function to retrieve project details.
 
-from raven.fathom.base import Project, ProjectVersion
+Defines the project type that is exposed in the public client API.
+"""
+
+from dataclasses import dataclass
+
+from raven.fathom.base import Project as ProjectBase
+from raven.fathom.base import ProjectVersion as ProjectVersionBase
 from raven.fathom.base import Configuration
 from raven.fathom.client.config import ProjectConfiguration
 
 
-def _gather_from_project_configuration(config: Configuration):
+def _gather_from_project_configuration(config: Configuration) -> ProjectBase:
     project_id = config[ProjectConfiguration.PROJECT.IDENTIFIER]
-    project = Project(project_id or "")
+    project = ProjectBase(project_id or "")
     project.name = config[ProjectConfiguration.PROJECT.NAME] or ""
     project.description = (
         config[ProjectConfiguration.PROJECT.DESCRIPTION] or ""
     )
     version = config[ProjectConfiguration.PROJECT.VERSION] or ""
     if version:
-        project.version = ProjectVersion(version)
+        project.version = ProjectVersionBase(version)
 
     project.domain = config[ProjectConfiguration.PROJECT.DOMAIN] or ""
     project.assets = config[ProjectConfiguration.PROJECT.ASSETS] or ""
@@ -37,7 +43,7 @@ def _gather_from_project_configuration(config: Configuration):
 
 def load_client_project(
     config: Configuration
-) -> Project:
+) -> ProjectBase:
     """Retrieves the client project details.
 
     Args:
@@ -52,3 +58,24 @@ def load_client_project(
     """
     project = _gather_from_project_configuration(config)
     return project
+
+
+@dataclass
+class Project:
+    """Represents a project for which a Fathom deployment
+    can be carried out.
+
+    Attributes:
+        identifier (str): A unique project identifier.
+        name (str): The name of the project.
+        description (str): A short human-readable description of the project.
+        version (str): The version identifier of the project's version.
+    """
+
+    identifier: str
+
+    name: str = ""
+
+    description: str = ""
+
+    version: str =  ""

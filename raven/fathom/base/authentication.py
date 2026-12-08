@@ -19,7 +19,12 @@ from dataclasses import dataclass
 
 @dataclass
 class ClientAuthentication:
-    """Data to authenticate a client when communicating with a server."""
+    """Data to authenticate a client when communicating with a server.
+
+    Attributes:
+        username (str): The username identifier of the user to authenticate.
+        password (str): The password of the user to authenticate.
+    """
 
     username: str = ""
 

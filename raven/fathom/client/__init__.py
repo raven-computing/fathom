@@ -17,8 +17,6 @@
 This is the client API.
 """
 
-from raven.fathom.base import FileSize
-from raven.fathom.base import FileSizeUnit
 from raven.fathom.base import Dependencies as _Dependencies
 
 from .authentication import ENVIRONMENT_VARIABLE_USER_NAME

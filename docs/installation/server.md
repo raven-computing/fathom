@@ -1,6 +1,6 @@
-# Installation
+# Server
 
-##  Debian Server Package
+## Debian Server Package
 
 Fathom provides a small `fathom-server` Debian meta-package for server
 installations on Debian-based systems. The package reuses the host

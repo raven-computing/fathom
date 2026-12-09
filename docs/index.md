@@ -1,4 +1,4 @@
-# Fathom: Manage the Release of Documentation
+# Fathom
 
 ## Introduction
 

@@ -68,7 +68,7 @@ The `assets` configuration entry tells Fathom where the built documentation reso
 
 The specified server will be used by a Fathom client when deploying resources for that project.
 
-For more details on how to configure Fathom, see the [Configuration Documentation](configuration.md).
+For more details on how to configure Fathom, see the [Configuration Documentation](configuration/project.md).
 
 ## Usage
 

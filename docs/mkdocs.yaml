@@ -6,6 +6,20 @@ docs_dir: "."
 site_dir: "../build/site"
 # use_directory_urls: false
 
+nav:
+  - Fathom: index.md
+  - Installation:
+      - Client: installation/client.md
+      - Server: installation/server.md
+  - Configuration:
+      - Client: configuration/client.md
+      - Project: configuration/project.md
+      - Server: configuration/server.md
+  - API Reference: api.md
+
+repo_url: https://github.com/raven-computing/fathom
+repo_name: raven-computing/fathom
+
 theme:
   name: material
   palette:
@@ -27,6 +41,9 @@ theme:
 
 extra:
   generator: false
+
+extra_css:
+  - styles/extra.css
 
 plugins:
 - search

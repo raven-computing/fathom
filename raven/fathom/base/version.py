@@ -31,7 +31,8 @@ VERSION_FILE_NAME = "VERSION"
 
 VERSION_REGEX = re.compile(
     r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"
-    r"(?:(?:-|\.)(?P<extension>[a-zA-Z][a-zA-Z0-9]*))?$"
+    r"(?:(?:-|\.)(?P<extension>[a-zA-Z][a-zA-Z0-9]*)"
+    r"|(?P<pep440_extension>a\d*|b\d*))?$"
 )
 
 
@@ -47,11 +48,21 @@ def read_version_string(version: str) -> Optional["VersionStruct"]:
     """
     match = VERSION_REGEX.match(version)
     if match:
+        extension = (
+            match.group("extension")
+            or match.group("pep440_extension")
+            or ""
+        )
+        for short_name, long_name in (("a", "alpha"), ("b", "beta")):
+            if re.fullmatch(rf"{short_name}\d*", extension):
+                extension = f"{long_name}{extension[1:]}"
+                break
+
         return VersionStruct(
             int(match.group("major")),
             int(match.group("minor")),
             int(match.group("patch")),
-            match.group("extension") or ""
+            extension
         )
 
     return None

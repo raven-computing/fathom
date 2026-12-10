@@ -184,6 +184,16 @@ class TestVersionStruct(TestCase):
         self.assertEqual(version.patch, 3)
         self.assertEqual(version.extension, "dev0")
 
+        version = read_version_string("1.2.3a4")
+        assert version is not None
+        self.assertEqual(version.extension, "alpha4")
+        self.assertEqual(str(version), "1.2.3-alpha4")
+
+        version = read_version_string("1.2.3b0")
+        assert version is not None
+        self.assertEqual(version.extension, "beta0")
+        self.assertEqual(str(version), "1.2.3-beta0")
+
         self.assertIsNone(read_version_string("invalid_version"))
 
     def test_read_write_version_file(self):

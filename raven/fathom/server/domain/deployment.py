@@ -325,6 +325,7 @@ class DeploymentExecutor:
         parent = target_directory.get_parent_directory()
         try:
             parent.create_directory_tree()
+            parent.set_permission(self._get_target_directory_permission())
         except FileIOException as ex:
             raise DeploymentExecutionException(
                 "Failed to prepare target directory for deployment "

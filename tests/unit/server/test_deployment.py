@@ -144,6 +144,34 @@ class TestDeploymentExecutor(
         self.assertFalse(staging_area.contains(project))
         self.assertTrue(deployment_site.contains(project))
 
+    def test_execution_makes_project_directory_world_readable(self):
+        project = self.project
+        staging_area = self.staging_area
+        staging_area.directory.create_directory_tree()
+        staging_area.put(project, self.packed_package)
+        deployment_site = DeploymentSite(self.config)
+        project_directory = (
+            deployment_site.directory / File(project.identifier)
+        )
+        project_directory.create_directory_tree()
+        project_directory.set_permission(
+            FilePermission.of(
+                owner=FileAccess.all_access(),
+                group=FileAccess.of(readable=True, executable=True),
+                other=None,
+            )
+        )
+
+        DeploymentExecutor(staging_area, deployment_site).deploy(project)
+
+        actual_permission = project_directory.permission()
+        expected_permission = FilePermission.of(
+            owner=FileAccess.all_access(),
+            group=FileAccess.of(readable=True, executable=True),
+            other=FileAccess.of(readable=True, executable=True)
+        )
+        self.assertEqual(expected_permission, actual_permission)
+
     def test_file_io_error_in_execution_raises_deployment_exception(self):
         staging_area = self.staging_area
         staging_area.directory.create_directory_tree()

@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from raven.fathom.base import Project as ProjectBase
 from raven.fathom.base import ProjectVersion as ProjectVersionBase
 from raven.fathom.base import Configuration
+from raven.fathom.base.project import _validate_project_identifier
+from raven.fathom.base.project import _validate_project_string
 from raven.fathom.client.config import ProjectConfiguration
 
 
@@ -65,11 +67,19 @@ class Project:
     """Represents a project for which a Fathom deployment
     can be carried out.
 
+    If a field is assigned a value that exceeds the maximum length of 256,
+    or if `identifier` contains characters outside the supported set.
+
     Attributes:
-        identifier (str): A unique project identifier.
-        name (str): The name of the project.
-        description (str): A short human-readable description of the project.
-        version (str): The version identifier of the project's version.
+        identifier (str): The project's unique identifier. May contain
+            ASCII letters, digits, periods, underscores, and hyphens,
+            up to a maximum length of 256 characters.
+        name (str): The human-readable project name. Must not exceed
+            256 characters. Defaults to an empty string.
+        description (str): A human-readable summary of the project. Must not
+            exceed 256 characters. Defaults to an empty string.
+        version (str): The identifier of the project version to deploy. Must
+            not exceed 256 characters. Defaults to an empty string.
     """
 
     identifier: str
@@ -78,4 +88,12 @@ class Project:
 
     description: str = ""
 
-    version: str =  ""
+    version: str = ""
+
+    def __setattr__(self, name, value):
+        if name == "identifier":
+            _validate_project_identifier(value)
+        elif name in ("name", "description", "version"):
+            _validate_project_string(name, value)
+
+        object.__setattr__(self, name, value)

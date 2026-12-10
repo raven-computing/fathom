@@ -16,8 +16,35 @@
 for which documentation artifacts can be built and published.
 """
 
+import re
+
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Optional, Final
+
+
+_PROJECT_FIELD_MAX_LENGTH: Final = 256
+
+_PROJECT_IDENTIFIER_PATTERN: Final = re.compile(r"[a-zA-Z0-9._-]*")
+
+
+def _validate_project_string(field_name, value):
+    if not isinstance(value, str):
+        raise TypeError(f"Project {field_name} must be a string")
+
+    if len(value) > _PROJECT_FIELD_MAX_LENGTH:
+        raise ValueError(
+            f"Project {field_name} must not exceed "
+            f"{_PROJECT_FIELD_MAX_LENGTH} characters"
+        )
+
+
+def _validate_project_identifier(value):
+    _validate_project_string("identifier", value)
+    if _PROJECT_IDENTIFIER_PATTERN.fullmatch(value) is None:
+        raise ValueError(
+            "Project identifier may only contain alphanumeric characters, "
+            "periods, underscores and hyphens"
+        )
 
 
 @dataclass
@@ -36,6 +63,12 @@ class ProjectVersion:
 
     def __str__(self):
         return f"v{self.identifier}"
+
+    def __setattr__(self, name, value):
+        if name == "identifier":
+            _validate_project_string("version", value)
+
+        object.__setattr__(self, name, value)
 
 
 @dataclass
@@ -67,3 +100,16 @@ class Project:
 
     def __str__(self):
         return f"{self.identifier} {self.version}"
+
+    def __setattr__(self, name, value):
+        if name == "identifier":
+            _validate_project_identifier(value)
+        elif name in ("name", "description"):
+            _validate_project_string(name, value)
+        elif name == "version" and value is not None:
+            version = value.identifier if isinstance(
+                value, ProjectVersion
+            ) else value
+            _validate_project_string("version", version)
+
+        object.__setattr__(self, name, value)

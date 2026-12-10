@@ -14,7 +14,13 @@
 #
 """Fathom: Manage the Release of Documentation.
 
-This is the client API.
+This is the public client API.
+
+**Important:**  
+Only symbols that can be imported by consumers through
+the `raven.fathom.client` package are part of the API.  
+DO NOT import symbols from specific modules directly. This is not supported
+by the API contract and may break between versions.
 """
 
 __all__ = [

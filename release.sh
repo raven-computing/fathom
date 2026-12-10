@@ -91,22 +91,18 @@ fi
 readonly FILE_VERSION="VERSION";
 readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
 readonly SRC_REPO_URL="https://github.com/raven-computing/fathom";
-IS_DEV_VERSION=false;
 
 function read_version() {
   if [ -r "$FILE_VERSION" ]; then
     VERSION=$(head -n 1 "$FILE_VERSION");
     VERSION_BASE="${VERSION%%-*}";
   fi
-  local version_re="^[0-9]+\.[0-9]+\.[0-9]+(-dev)?$";
+  local version_re="^[0-9]+\.[0-9]+\.[0-9]+(-(dev|alpha[0-9]*|beta[0-9]*))?$";
   if ! [[ $VERSION =~ $version_re ]]; then
     logW "Version specified in file '${FILE_VERSION}' has an invalid format. Abort.";
     exit 1;
   fi
-  IS_DEV_VERSION=false;
-  if [[ "$VERSION" == *-dev ]]; then
-    IS_DEV_VERSION=true;
-  fi
+  VERSION_EXTENSION="${VERSION#"$VERSION_BASE"}";
 }
 
 function update_version() {
@@ -125,8 +121,8 @@ function update_version() {
   fi
   local new_version="${version_array[0]}.${version_array[1]}.${version_array[2]}";
   local new_version_base="$new_version";
-  if [[ $IS_DEV_VERSION == true ]]; then
-    new_version="${new_version}-dev";
+  if [ -n "$VERSION_EXTENSION" ]; then
+    new_version="${new_version}${VERSION_EXTENSION}";
   fi
   NEW_VERSION="$new_version";
   NEW_VERSION_BASE="$new_version_base";
@@ -136,9 +132,13 @@ function write_version() {
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
 
   local debian_version="${NEW_VERSION/-dev/~dev}";
+  debian_version="${debian_version/-alpha/~alpha}";
+  debian_version="${debian_version/-beta/~beta}";
   local changelog_content;
   if [[ "$NEW_VERSION" == *-dev ]]; then
     changelog_content="  * This is a development version.";
+  elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
+    changelog_content="  * This is a pre-release version.";
   else
     change_link="See [Changelog](${SRC_REPO_URL}/blob/v${NEW_VERSION_BASE}/CHANGELOG.md)."
     changelog_content="  * This is a release version. ${change_link}";

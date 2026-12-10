@@ -44,11 +44,20 @@ fi
 
 project_version="$(tr -d '[:space:]' < VERSION)";
 wheel_version="${project_version/-dev/.dev0}";
+wheel_version="${wheel_version/-alpha/a}";
+wheel_version="${wheel_version/-beta/b}";
+if [[ "${project_version}" == *-alpha ]]; then
+  wheel_version="${project_version%-alpha}a0";
+elif [[ "${project_version}" == *-beta ]]; then
+  wheel_version="${project_version%-beta}b0";
+fi
 debian_version="$(dpkg-parsechangelog --file pkg/deb/changelog -S Version)";
 expected_debian_version="${project_version/-dev/~dev}";
+expected_debian_version="${expected_debian_version/-alpha/~alpha}";
+expected_debian_version="${expected_debian_version/-beta/~beta}";
 if [ "${debian_version}" != "${expected_debian_version}" ]; then
   logE "pkg/deb/changelog version '${debian_version}' does not match " \
-       "project version '${expected_debian_version}'.";
+       "expected Debian version '${expected_debian_version}'.";
 
   exit 1;
 fi

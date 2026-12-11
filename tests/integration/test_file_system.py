@@ -905,12 +905,7 @@ class TestFileSystem(FileSystemIntegrationTestCase):
 
         self.assertIn("Failed to move file ", str(raised.exception))
         self.assertIn("to destination at ", str(raised.exception))
-        msg = (
-            "The system cannot find the file specified"
-            if IS_OS_WINDOWS
-            else "No such file or directory"
-        )
-        self.assertIn(msg, str(raised.exception))
+        self.assertIn("No such file or directory", str(raised.exception))
         self.assertEqual(raised.exception.file_path, str(file.path))
 
     def test_can_copy_regular_file(self):

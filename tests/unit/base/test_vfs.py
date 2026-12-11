@@ -875,15 +875,21 @@ class TestVirtualFileSystem(VFSTestCase):
             self.create_file("dir_a/dir_b/test-data-file", test_data)
         )
         target_path = self.create_directory("dir-target")
+        stale_file = File(
+            self.create_file("dir-target/stale-data-file", "STALE_CONTENT")
+        )
         target_dir = File(target_path)
         self.assertFileExists(source_dir_1.path)
         self.assertFileExists(source_dir_2.path)
         self.assertFileExists(target_dir.path)
+        self.assertFileExists(stale_file.path)
         source_dir_1.move(target_dir)
         self.assertFalse(source_dir_1.exists())
         self.assertFileDoesNotExist(source_dir_1.path)
         self.assertTrue(target_dir.exists())
         self.assertFileExists(target_dir.path)
+        self.assertFalse(stale_file.exists())
+        self.assertFileDoesNotExist(stale_file.path)
         self.assertFalse(test_data_file.exists())
         self.assertFileDoesNotExist(test_data_file.path)
         moved_test_data_file = File(
@@ -893,6 +899,10 @@ class TestVirtualFileSystem(VFSTestCase):
         self.assertFileExists(moved_test_data_file.path)
         self.assertEqual(moved_test_data_file.read_all_text(), test_data)
         self.assertFileContent(moved_test_data_file.path, test_data)
+        self.assertDirectoryContent(
+            target_dir.path,
+            {"dir_b", f"dir_b{self.sep}test-data-file"}
+        )
 
     def test_attempting_to_move_open_file_raises_exception(self):
         test_data = "TEST_DATA_FILE_CONTENT"

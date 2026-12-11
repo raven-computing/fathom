@@ -16,12 +16,15 @@
 
 import types
 import os
+import errno
 import platform
 import stat
 import ctypes
 import tempfile
 import datetime
 import warnings
+
+from unittest import mock
 
 from raven.fathom.base import File, TemporaryFile, FileSystem
 from raven.fathom.base import FileType, FileSize, FileSizeUnit, FileMode
@@ -32,7 +35,7 @@ from raven.fathom.base import (
     SymbolicLinkResolutionException, DirectoryListingException,
     FileTextEncodeException, FileCopyException, FileCreationException,
     TemporaryFileCreationException, FileNotFoundException, FileQueryException,
-    InvalidFileStateException
+    InvalidFileStateException, FileRelocationException, FileRemovalException
 )
 
 from raven.fathom.base import FILE_READ_ALL, FILE_POSITION_BEGIN
@@ -779,15 +782,21 @@ class TestFileSystem(FileSystemIntegrationTestCase):
             self.create_file("dir_a/dir_b/test-data-file", test_data)
         )
         target_path = self.create_directory("dir-target")
+        stale_file = File(
+            self.create_file("dir-target/stale-data-file", "STALE_CONTENT")
+        )
         target_dir = File(target_path)
         self.assertFileExists(source_dir_1.path)
         self.assertFileExists(source_dir_2.path)
         self.assertFileExists(target_dir.path)
+        self.assertFileExists(stale_file.path)
         source_dir_1.move(target_dir)
         self.assertFalse(source_dir_1.exists())
         self.assertFileDoesNotExist(source_dir_1.path)
         self.assertTrue(target_dir.exists())
         self.assertFileExists(target_dir.path)
+        self.assertFalse(stale_file.exists())
+        self.assertFileDoesNotExist(stale_file.path)
         self.assertFalse(test_data_file.exists())
         self.assertFileDoesNotExist(test_data_file.path)
         moved_test_data_file = File(
@@ -797,6 +806,75 @@ class TestFileSystem(FileSystemIntegrationTestCase):
         self.assertFileExists(moved_test_data_file.path)
         self.assertEqual(moved_test_data_file.read_all_text(), test_data)
         self.assertFileContent(moved_test_data_file.path, test_data)
+        self.assertDirectoryContent(
+            target_dir.path,
+            {"dir_b", "dir_b/test-data-file"}
+        )
+
+    def test_move_failed_copy_preserves_source(self):
+        test_data = "TEST_DATA_FILE_CONTENT"
+        source_file = File(self.create_file("test-file-source", test_data))
+        target_file = File(self.create_path("test-file-target"))
+        self.assertFileExists(source_file.path)
+        self.assertFileDoesNotExist(target_file.path)
+
+        with mock.patch(
+            "raven.fathom.base._fs.shutil.copy2",
+            side_effect=OSError(errno.EIO, "I/O error")
+        ):
+            with self.assertRaises(FileRelocationException):
+                source_file.move(target_file)
+
+        self.assertFileExists(source_file.path)
+        self.assertFileContent(source_file.path, test_data)
+        self.assertFileDoesNotExist(target_file.path)
+
+    def test_move_failed_dir_copy_preserves_src_and_restores_dest(self):
+        test_data_source = "SOURCE_CONTENT"
+        test_data_dest = "DEST_CONTENT"
+        source_dir = File(self.create_directory("dir-source"))
+        File(self.create_file("dir-source/source-file", test_data_source))
+        target_dir = File(self.create_directory("dir-target"))
+        dest_file = File(
+            self.create_file("dir-target/existing-file", test_data_dest)
+        )
+
+        with mock.patch(
+            "raven.fathom.base._fs.shutil.copytree",
+            side_effect=OSError(errno.EIO, "I/O error")
+        ):
+            with self.assertRaises(FileRelocationException):
+                source_dir.move(target_dir)
+
+        self.assertFileExists(source_dir.path)
+        self.assertFileExists(target_dir.path)
+        self.assertFileExists(dest_file.path)
+        self.assertFileContent(dest_file.path, test_data_dest)
+
+    def test_move_failed_source_removal_is_reported_as_error(self):
+        test_data = "TEST_DATA_FILE_CONTENT"
+        source_file = File(self.create_file("test-file-source", test_data))
+        target_file = File(self.create_path("test-file-target"))
+        fs = File.get_file_system()
+        original_remove = fs.remove
+
+        def _failing_remove(path):
+            if path == source_file.path:
+                raise FileRemovalException(
+                    str(path),
+                    f"Failed to remove file '{path}': simulated failure"
+                )
+            original_remove(path)
+
+        with mock.patch.object(fs, "remove", side_effect=_failing_remove):
+            with self.assertRaises(FileRemovalException) as raised:
+                source_file.move(target_file)
+
+        self.assertIn("Failed to remove file", str(raised.exception))
+        self.assertFileExists(source_file.path)
+        self.assertFileExists(target_file.path)
+        self.assertFileContent(source_file.path, test_data)
+        self.assertFileContent(target_file.path, test_data)
 
     def test_attempting_to_move_open_file_raises_exception(self):
         test_data = "TEST_DATA_FILE_CONTENT"

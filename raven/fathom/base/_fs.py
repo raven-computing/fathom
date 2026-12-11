@@ -878,11 +878,28 @@ class HostFileSystem(FileSystem):
 
             source = resolved
 
+        if source == target:
+            if symlink_to_be_removed is not None:
+                try:
+                    symlink_to_be_removed.unlink()
+                except OSError as error:
+                    msg = (
+                        "Failed to remove source symbolic link "
+                        f"'{symlink_to_be_removed}' "
+                        f"after move operation of link target '{source}' to "
+                        f"destination at '{target}'"
+                    )
+                    self._checked_io_err(source, error, msg)
+                    raise FileRelocationException(
+                        str(source),
+                        f"{msg}{_oserr_msg(error)}"
+                    ) from None
+
+            return
+
         try:
-            if _host_os() == OperatingSystem.MS_WINDOWS:
-                self._try_move_file_win32(source, target)
-            else:
-                self._try_move_file_linux(source, target)
+            self._move_by_copy_impl(source, target)
+            self.remove(source)
         except OSError as error:
             msg = (
                 f"Failed to move file '{source}' to "
@@ -1125,6 +1142,142 @@ class HostFileSystem(FileSystem):
                 f"{msg}{_oserr_msg(error)}"
             ) from None
 
+    def _move_by_copy_impl(self, source, target):
+        source_type = FileType.UNKNOWN
+        try:
+            source_type = self.get_type(source, follow_symlinks=False)
+        except FileNotFoundException:
+            raise FileNotFoundException(
+                str(source),
+                f"Failed to move file '{source}' to "
+                f"destination at '{target}': "
+                "The source file does not exist. No such file or directory"
+            ) from None
+
+        if source_type == FileType.DIRECTORY:
+            self._copy_dir_for_move(source, target)
+        elif source_type == FileType.REGULAR_FILE:
+            self._copy_file_for_move(source, target)
+        elif source_type == FileType.SYMBOLIC_LINK:
+            self._copy_symlink_for_move(source, target)
+        else:
+            raise FileRelocationException(
+                str(source),
+                f"Cannot move file '{source}' of type {source_type}"
+            )
+
+    def _copy_file_for_move(self, source: Path, target: Path):
+        if self.check_exists(target, check_symlink=False):
+            target_type = self.get_type(target, follow_symlinks=False)
+            if target_type != FileType.REGULAR_FILE:
+                raise FileRelocationException(
+                    str(source),
+                    f"Cannot move file '{source}' "
+                    f"of type {FileType.REGULAR_FILE} "
+                    f"to destination at '{target}'. File at destination "
+                    f"already exists but is of type {target_type}"
+                )
+
+        shutil.copy2(source, target)
+
+    def _copy_dir_for_move(self, source: Path, target: Path):
+        if not self.check_exists(target, check_symlink=False):
+            shutil.copytree(source, target, symlinks=False)
+            return
+
+        target_type = self.get_type(target, follow_symlinks=False)
+        if target_type != FileType.DIRECTORY:
+            raise FileRelocationException(
+                str(source),
+                f"Cannot move file '{source}' "
+                f"of type {FileType.DIRECTORY} "
+                f"to destination at '{target}'. File at destination "
+                f"already exists but is of type {target_type}"
+            )
+
+        # Back up the existing destination with an atomic same-filesystem
+        # rename so it can be restored if the copy fails.
+        try:
+            backup_path = Path(
+                tempfile.mkdtemp(
+                    prefix=".",
+                    dir=target.parent,
+                    suffix=".mvBCKP",
+                )
+            )
+            backup_path.rmdir()
+            target.rename(backup_path)
+        except OSError as error:
+            raise FileRelocationException(
+                str(source),
+                f"Failed to move file '{source}' to "
+                f"destination at '{target}': "
+                f"Could not back up existing destination"
+                f"{_oserr_msg(error)}"
+            ) from None
+
+        try:
+            shutil.copytree(source, target, symlinks=False)
+        except OSError as copy_error:
+            # Remove any partially written destination before restoring.
+            if target.exists():
+                try:
+                    self.remove(target)
+                except FileRemovalException:
+                    pass
+
+            try:
+                backup_path.rename(target)
+            except OSError as restore_error:
+                raise FileRelocationException(
+                    str(source),
+                    f"Failed to move file '{source}' to "
+                    f"destination at '{target}': Copy failed and backup "
+                    f"at '{backup_path}' could not be restored"
+                    f"{_oserr_msg(restore_error)}"
+                ) from None
+
+            raise FileRelocationException(
+                str(source),
+                f"Failed to move file '{source}' to "
+                f"destination at '{target}'"
+                f"{_oserr_msg(copy_error)}"
+            ) from None
+
+        try:
+            self.remove(backup_path)
+        except FileRemovalException as error:
+            raise FileRelocationException(
+                str(source),
+                f"Failed to move file '{source}' to "
+                f"destination at '{target}': "
+                f"Could not remove backup at '{backup_path}': {error}"
+            ) from None
+
+    def _copy_symlink_for_move(self, source: Path, target: Path):
+        if self.check_exists(target, check_symlink=False):
+            target_type = self.get_type(target, follow_symlinks=False)
+            if target_type != FileType.SYMBOLIC_LINK:
+                raise FileRelocationException(
+                    str(source),
+                    f"Cannot move file '{source}' "
+                    f"of type {FileType.SYMBOLIC_LINK} "
+                    f"to destination at '{target}'. File at destination "
+                    f"already exists but is of type {target_type}"
+                )
+
+            try:
+                self.remove(target)
+            except FileRemovalException as error:
+                raise FileRelocationException(
+                    str(source),
+                    f"Failed to move file '{source}' to "
+                    f"destination at '{target}': "
+                    f"Could not remove existing destination: {error}"
+                ) from None
+
+        target.symlink_to(os.readlink(source))
+
     def _create_empty_file_atomic(self, path):
         with open(path, _PYRT_FILE_MODES[FileMode.CREATE]):
             pass
@@ -1249,19 +1402,6 @@ class HostFileSystem(FileSystem):
             return os.access(path, os.X_OK)
         except PermissionError:
             return False
-
-    def _try_move_file_linux(self, source, target):
-        source.rename(target)
-
-    def _try_move_file_win32(self, source, target):
-        try:
-            source.rename(target)
-        except FileExistsError as fe_error:
-            try:
-                self.remove(target)
-                source.rename(target)
-            except FileIOException:
-                raise fe_error
 
     def _checked_io_err(self, path, error, message):
         if error.errno:

@@ -810,11 +810,12 @@ class VirtualFileSystem(FileSystem):
                 "File does not exist"
             )
 
-        resolved_fs_source = ""
+        fs_move_source = fs_source
+        symlink_to_be_removed = None
         if follow_symlinks and self._is_virtual_symlink(source_vf):
-            resolved_fs_source = self._resolve_symlinks_in_path(fs_source)
-            vf = self._get_node(resolved_fs_source, follow_symlinks=False)
-            if vf is None:
+            fs_move_source = self._resolve_symlinks_in_path(fs_source)
+            resolved_vf = self._get_node(fs_move_source, follow_symlinks=False)
+            if resolved_vf is None:
                 raise FileNotFoundException(
                     str(source),
                     f"Failed to move file '{source}' "
@@ -822,48 +823,18 @@ class VirtualFileSystem(FileSystem):
                     "File does not exist"
                 )
 
-            vf_children = list(self._get_child_nodes(resolved_fs_source))
-            try:
-                self.remove(resolved_fs_source)
-                self._delete_node(source_vf)
-            except FileRemovalException:
-                raise FileRelocationException(
-                    str(source),
-                    f"Failed to move file '{source}' to "
-                    f"destination at '{target}'"
-                )
-        else:
-            vf = self._get_node(fs_source, follow_symlinks)
-            if vf is None:
-                raise FileNotFoundException(
-                    str(source),
-                    f"Failed to move file '{source}' "
-                    f"to destination at '{target}': "
-                    "File does not exist"
-                )
+            symlink_to_be_removed = fs_source
 
-            vf_children = list(self._get_child_nodes(fs_source))
-            try:
-                self.remove(fs_source)
-            except FileRemovalException:
-                raise FileRelocationException(
-                    str(source),
-                    f"Failed to move file '{source}' to "
-                    f"destination at '{target}'"
-                )
+        if fs_move_source == fs_target:
+            if symlink_to_be_removed is not None:
+                self.remove(symlink_to_be_removed)
 
-        vf.path = fs_target
-        len_src = (
-            len(str(fs_source))
-            if not (follow_symlinks and self._is_virtual_symlink(source_vf))
-            else len(str(resolved_fs_source))
-        )
-        target_base = str(fs_target)
-        self._link_vf(vf)
-        for vf_child in vf_children:
-            child_relative = str(vf_child.path)[len_src:]
-            vf_child.path = PurePosixPath(target_base + child_relative)
-            self._link_vf(vf_child)
+            return
+
+        self._copy_for_move(fs_move_source, fs_target)
+        self.remove(fs_move_source)
+        if symlink_to_be_removed is not None:
+            self.remove(symlink_to_be_removed)
 
     def copy(self, source: PurePath, target: PurePath, follow_symlinks = True):
         fs_source = _to_posix(source)
@@ -1183,6 +1154,64 @@ class VirtualFileSystem(FileSystem):
     def _get_lock_file_name_for(self, file_name):
         return f".{file_name}.lck"
 
+    def _copy_for_move(self, source: PurePosixPath, target: PurePosixPath):
+        source_vf = self._get_node(source, follow_symlinks=False)
+        if source_vf is None:
+            raise FileNotFoundException(
+                str(source),
+                f"Failed to move file '{source}' "
+                f"to destination at '{target}': File does not exist"
+            )
+
+        source_type = source_vf.file_type
+        target_vf = self._get_node(target, follow_symlinks=False)
+        if target_vf is not None and source_type != target_vf.file_type:
+            raise FileRelocationException(
+                str(source),
+                f"Cannot move file '{source}' of type {source_type} "
+                f"to destination at '{target}'. File at destination "
+                f"already exists but is of type {target_vf.file_type}"
+            )
+
+        if source_type == FileType.DIRECTORY:
+            if target_vf is not None:
+                try:
+                    self.remove(target)
+                except FileRemovalException as error:
+                    raise FileRelocationException(
+                        str(source),
+                        f"Failed to move file '{source}' to "
+                        f"destination at '{target}': "
+                        f"Could not remove existing destination: {error}"
+                    ) from None
+
+            self.copy(source, target, follow_symlinks=False)
+            return
+
+        if source_type == FileType.REGULAR_FILE:
+            self.copy(source, target, follow_symlinks=False)
+            return
+
+        if source_type == FileType.SYMBOLIC_LINK:
+            if target_vf is not None:
+                try:
+                    self.remove(target)
+                except FileRemovalException as error:
+                    raise FileRelocationException(
+                        str(source),
+                        f"Failed to move file '{source}' to "
+                        f"destination at '{target}': "
+                        f"Could not remove existing destination: {error}"
+                    ) from None
+
+            self._add_node(target, FileType.SYMBOLIC_LINK, source_vf.data)
+            return
+
+        raise FileRelocationException(
+            str(source),
+            f"Cannot move file '{source}' of type {source_type}"
+        )
+
     def _create_vf_directory(self, path):
         path_obj = PurePosixPath(path)
         path_str = path_obj.as_posix()
@@ -1207,7 +1236,7 @@ class VirtualFileSystem(FileSystem):
                 "Permission denied"
             )
 
-    def _resolve_symlinks_in_path(self, path, head=True) -> PurePath:
+    def _resolve_symlinks_in_path(self, path, head=True) -> PurePosixPath:
         fs_path = _to_posix(path)
         parts = fs_path.parts
         resolved_path = PurePosixPath(parts[0])

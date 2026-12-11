@@ -7,11 +7,24 @@ Fathom is a tool to automate the deployment of built documentation resources of 
 
 ## Getting Started
 
-We do not yet provide pre-built packages. You'll need to build from source and install your own package. Both the client and server package depend on the base package, so make sure you also install it alongside.
+We provide pre-built packages on *PyPI*. Install the Fathom client with:
 
-Installing the Fathom client provides the `fathom` command. Usually, one would run that command from the source root directory of the underlying software project where the corresponding `fathom.cfg` project configuration file is located. See the docs for how to set up such a configuration file for your project.
+```shell
+pipx install raven-fathom-client
+```
 
-Installing the Fathom server provides the `fathom-server` command. Currently, you'll have to set up the working directory manually before you can start the server. Check the `devel/server` directory in the build tree to see how a server working directory looks like. For a production environment, you'll also need to either mark such a working directory explicitly by creating an empty `.fathom_home` file in it, or set the `A_FATHOM_HOME` environment variable to the absolute path of the working directory. All of this will be fully automated until the production release of Fathom.
+Or add `raven-fathom-client` as a dependency to your project to use the API.  
+Installing the Fathom client provides the `fathom` command. Usually, one would run that command from the source root directory of the underlying software project where the corresponding `fathom.cfg` project configuration file is located. [See the docs](https://docs.raven-computing.com/fathom/latest/configuration/project) for how to set up such a configuration file for your project.
+
+Installing the Fathom server provides the `fathom-server` command. If your server is a *Debian-based GNU/Linux* system, you may want to use the provided Debian package for easier setup and *systemd* integration. You can download the package from the [Release Page](https://github.com/raven-computing/fathom/releases).
+
+Alternatively, you can install the server directly as a Python application from *PyPI*:
+
+```shell
+pipx install raven-fathom-server
+```
+
+Please note that for a manualy installation like that, you will have to manage your setup and working directory yourself. See the corresponding [documentation](https://docs.raven-computing.com/fathom/latest/installation/server#manual-installation) for details.
 
 
 ## Compatibility
@@ -32,6 +45,7 @@ You can build the documentation resources with:
 ./build.sh --docs
 ```
 
+Or visit the [project documentation](https://docs.raven-computing.com/fathom/latest) page.
 
 ## Build
 
@@ -45,9 +59,6 @@ All built distribution packages are placed in the `build/dist` directory.
 
 
 ## Development
-
-> [!NOTE]
-> This project is still under active development.
 
 Most common tasks within the development workflow are automated by project control code, i.e. all executable shell scripts located in the project's source root directory. By default, they do the most common thing you would expect. Invoke the scripts with the `--help` argument to see all available options.
 

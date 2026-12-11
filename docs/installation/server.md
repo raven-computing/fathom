@@ -58,14 +58,49 @@ The package creates a non-login `fathom` service account.
 
 The service unit runs as the `fathom` account with a restricted filesystem.
 If `deployment.site.directory` is changed to a path outside
-`/var/lib/fathom-server`, add an equivalent systemd drop-in `ReadWritePaths`
+`/var/lib/fathom-server`, add an equivalent *systemd* drop-in `ReadWritePaths`
 setting before starting the service.
 
-Committed deployment content is served at the HTTP URL path configured by
-`deployment.site.path` when `deployment.site.serving.enabled` is set to `true`.
-Serving is disabled by default. For example, a file deployed
-as `project/1.0.0/index.html` is available
-at `http://<host>:<port>/site/project/1.0.0/index.html`.
+For example, to store committed deployments in `/srv/docs`, first
+create a directory that the `fathom` account owns and all users can read and
+traverse:
+
+```shell
+sudo install -d -o fathom -g fathom -m 0755 /srv/docs
+```
+
+The server retains write access through its ownership of the directory, while
+the reverse proxy only needs read and directory-traversal access. Deployed
+directories and files are set to `0755` and `0644`, respectively.
+
+Set the absolute path in `/etc/fathom-server/fathom.cfg`:
+
+```ini
+deployment.site.directory=/srv/docs
+```
+
+Then create a systemd override for the service:
+
+```shell
+sudo systemctl edit fathom-server.service
+```
+
+Add the following content to the editor:
+
+```ini
+[Service]
+ReadWritePaths=/srv/docs
+```
+
+Save and close the editor, then reload systemd and start or restart the
+service:
+
+```shell
+sudo systemctl restart fathom-server.service
+```
+
+`ReadWritePaths` entries in the drop-in are added to the package's existing
+entry for `/var/lib/fathom-server`, they do not replace it.
 
 ### Local Administration
 

@@ -65,6 +65,13 @@ Relative paths are resolved from the Fathom server working directory. Absolute p
 - `deployment.site.serving.enabled`: Serves the committed deployment site over HTTP. The default is `false`.
 - `deployment.site.serving.path`: URL path at which the deployment site is mounted. The default is `/site`.
 
+Committed deployment content is served at the HTTP URL path configured by
+`deployment.site.serving.path` when `deployment.site.serving.enabled` is set to
+`true`.
+Serving is disabled by default. For example, a file deployed
+as `project/1.0.0/index.html` is available
+at `http://<host>:<port>/site/project/1.0.0/index.html`.
+
 For example, assuming the Fathom server is configured to be accessible over `example.com`, then these settings make files from the deployment directory available below `example.com/docs`:
 
 ```ini

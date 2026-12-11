@@ -7,11 +7,15 @@ STATE_ROOT="/var/lib/fathom-server";
 
 case "${1:-}" in
   remove)
-  rm -rf -- "${PACKAGE_ROOT}/releases";
+  rm -rf -- "${PACKAGE_ROOT}/v";
   rm -f -- "${PACKAGE_ROOT}/current";
+  rm -rf -- "/etc/systemd/system/fathom-server.service.d";
+  rm -f -- "/etc/systemd/system/fathom-server.service";
   ;;
   purge)
   rm -rf -- "${PACKAGE_ROOT}" "${STATE_ROOT}";
+  rm -rf -- "/etc/systemd/system/fathom-server.service.d";
+  rm -f -- "/etc/systemd/system/fathom-server.service";
   if command -v deluser >/dev/null 2>&1 &&
     getent passwd fathom >/dev/null 2>&1; then
     deluser --quiet --system fathom || true;

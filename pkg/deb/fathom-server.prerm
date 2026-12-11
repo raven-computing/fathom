@@ -2,16 +2,18 @@
 
 set -eu;
 
-STATE_ROOT="/var/lib/fathom-server";
-RUNNING_MARKER="${STATE_ROOT}/.service-was-running";
-
-if [ "${1:-}" = "upgrade" ] &&
-  command -v systemctl >/dev/null 2>&1 &&
-  systemctl is-active --quiet fathom-server.service; then
-  install -d -o fathom -g fathom -m 0750 "${STATE_ROOT}";
-  touch "${RUNNING_MARKER}";
-  chown fathom:fathom "${RUNNING_MARKER}";
-fi
+case "${1:-}" in
+  remove)
+  if [ -d /run/systemd/system ]; then
+    if command -v deb-systemd-invoke >/dev/null 2>&1; then
+      deb-systemd-invoke stop fathom-server.service >/dev/null || true;
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl disable fathom-server.service 2>/dev/null || true;
+    fi
+  fi
+  ;;
+esac
 
 #DEBHELPER#
 

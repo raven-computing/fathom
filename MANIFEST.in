@@ -1,2 +1,4 @@
 include VERSION
-include pypi.md
+include pkg/whl/pypi-base.md
+include pkg/whl/pypi-client.md
+include pkg/whl/pypi-server.md

@@ -22,10 +22,6 @@ from setuptools import setup, find_namespace_packages
 
 COMPONENT_ROOT = os.path.abspath(os.path.dirname(__file__))
 
-
-with open(os.path.join(COMPONENT_ROOT, "pypi.md"), encoding="UTF-8") as f:
-    README = f.read()
-
 with open(os.path.join(COMPONENT_ROOT, "VERSION"), encoding="UTF-8") as f:
     VERSION = (
         f.read()
@@ -86,6 +82,11 @@ else:
     print(f"Error: Unknown build target argument: '{build_target}'")
     sys.exit(1)
 
+README = ""
+PYPI_MD = f"pkg/whl/pypi-{build_target}.md"
+with open(os.path.join(COMPONENT_ROOT, PYPI_MD), encoding="UTF-8") as f:
+    README = f.read()
+
 namespace_packages = find_namespace_packages(
     include=("raven.*",),
     exclude=exclude_namespaces
@@ -98,15 +99,20 @@ setup(
     description="Manage the Release of Documentation",
     long_description=README,
     long_description_content_type="text/markdown",
-    url="https://raven-computing.com",
+    project_urls={
+        "Documentation": f"https://docs.raven-computing.com/fathom/{VERSION}",
+        "Repository": "https://github.com/raven-computing/fathom",
+        "Issues": "https://github.com/raven-computing/fathom/issues",
+    },
     author="Phil Gaiser",
     author_email="phil.gaiser@raven-computing.com",
     license="Apache-2.0",
     packages=namespace_packages,
     package_data=package_data,
     classifiers=[
+        "Development Status :: 4 - Beta",
         "Programming Language :: Python :: 3",
-        "Operating System :: OS Independent"
+        "Operating System :: OS Independent",
     ],
     entry_points=entry_points,
     python_requires=">=3.11",

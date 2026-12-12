@@ -208,7 +208,7 @@ else
 fi
 
 logI "Running distribution checks";
-twine check "${_DIST_DIRECTORY}"/*.whl;
+twine check "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
 if (( $? != 0 )); then
   logE "Distribution checks have failed";
   exit 1;
@@ -217,14 +217,14 @@ logI "All distribution checks have passed";
 
 if [[ $ARG_TESTPYPI == true ]]; then
   logI "Uploading distributions to TestPyPI";
-  twine upload --repository testpypi "${_DIST_DIRECTORY}"/*.whl;
+  twine upload --repository testpypi "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
   if (( $? != 0 )); then
     logE "Failed to upload distributions";
     exit 1;
   fi
 else
   logI "Uploading distributions to PyPI";
-  twine upload "${_DIST_DIRECTORY}"/*.whl;
+  twine upload "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
   if (( $? != 0 )); then
     logE "Failed to upload distributions";
     exit 1;

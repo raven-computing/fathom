@@ -16,8 +16,9 @@ Options:
 
   [--isolated]       Execute the entire build process in an isolated Docker container.
 
-  [--native-package] Build a native installable package. Currently only Debian (.deb)
-                     packages are supported.
+  [--native-package] Build a native installable package. Currently only Debian (.deb) packages
+                     are supported. If the Python distribution packages for the current version
+                     do not exist in the build tree, they are automatically built first.
 
   [--no-virtualenv]  Do not use a virtual environment for the build.
 
@@ -113,6 +114,36 @@ if [[ "$GITHUB_ACTIONS" == "true" ]]; then
   ARG_NO_VIRTUALENV=true;
 fi
 
+ARG_BUILD_PYTHON_PACKAGES=true;
+
+if [[ $ARG_NATIVE_PACKAGE == true ]]; then
+  python_packages_exist=true;
+  project_version=$(tr -d '[:space:]' < "VERSION");
+  python_version="${project_version/-dev/.dev0}";
+  python_version="${python_version/-alpha/a}";
+  python_version="${python_version/-beta/b}";
+  if [[ "${project_version}" == *-alpha ]]; then
+    python_version="${project_version%-alpha}a0";
+  elif [[ "${project_version}" == *-beta ]]; then
+    python_version="${project_version%-beta}b0";
+  fi
+
+  for target in base client server; do
+    if [ ! -f "${_DIST_DIRECTORY}/raven_fathom_${target}-${python_version}-py3-none-any.whl" ] \
+      || [ ! -f "${_DIST_DIRECTORY}/raven_fathom_${target}-${python_version}.tar.gz" ]; then
+
+      python_packages_exist=false;
+      break;
+    fi
+  done
+  if [[ $python_packages_exist == true ]]; then
+    ARG_BUILD_PYTHON_PACKAGES=false;
+    ARG_SKIP_TESTS=true;
+    ARG_NO_VIRTUALENV=true;
+    logI "Using existing Python distribution packages for version ${project_version}";
+  fi
+fi
+
 # Check clean flag
 if [[ $ARG_CLEAN == true ]]; then
   if [ -d "build" ]; then
@@ -172,51 +203,52 @@ if [[ $ARG_DOCS == true ]]; then
   exit $mkdocs_status;
 fi
 
-# Check skip-tests flag
-if [[ $ARG_SKIP_TESTS == false ]]; then
-  # Execute the test script
-  test_args=();
-  if [[ $ARG_NO_VIRTUALENV == true ]]; then
-    test_args+=("--no-virtualenv");
+if [[ $ARG_BUILD_PYTHON_PACKAGES == true ]]; then
+  # Check skip-tests flag
+  if [[ $ARG_SKIP_TESTS == false ]]; then
+    # Execute the test script
+    test_args=();
+    if [[ $ARG_NO_VIRTUALENV == true ]]; then
+      test_args+=("--no-virtualenv");
+    fi
+    if ! bash test.sh "${test_args[@]}"; then
+      exit $?;
+    fi
   fi
-  if ! bash test.sh "${test_args[@]}"; then
-    exit $?;
+
+  quiet_arg="";
+  if [[ $ARG_VERBOSE == false ]]; then
+    quiet_arg="--quiet";
+  fi
+
+  logI "Building base source and binary distribution packages";
+  rm -rf "raven_fathom_base.egg-info";
+  # Instruct the build frontend to not use any additional isolation
+  # with venv for the build, since at this point we are already in
+  # the virtual environment of the project.
+  export FATHOM_BUILD_TARGET="base";
+  ${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
+  if (( $? != 0 )); then
+    logE "Failed to build base distribution packages";
+    exit 1;
+  fi
+  logI "Building client source and binary distribution packages";
+  rm -rf "raven_fathom_client.egg-info";
+  export FATHOM_BUILD_TARGET="client";
+  ${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
+  if (( $? != 0 )); then
+    logE "Failed to build client distribution packages";
+    exit 1;
+  fi
+  logI "Building server source and binary distribution packages";
+  rm -rf "raven_fathom_server.egg-info";
+  export FATHOM_BUILD_TARGET="server";
+  ${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
+  if (( $? != 0 )); then
+    logE "Failed to build server distribution packages";
+    exit 1;
   fi
 fi
-
-quiet_arg="";
-if [[ $ARG_VERBOSE == false ]]; then
-  quiet_arg="--quiet";
-fi
-
-logI "Building base source and binary distribution packages";
-rm -rf "raven_fathom_base.egg-info";
-# Instruct the build frontend to not use any additional isolation
-# with venv for the build, since at this point we are already in
-# the virtual environment of the project.
-export FATHOM_BUILD_TARGET="base";
-${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
-if (( $? != 0 )); then
-  logE "Failed to build base distribution packages";
-  exit 1;
-fi
-logI "Building client source and binary distribution packages";
-rm -rf "raven_fathom_client.egg-info";
-export FATHOM_BUILD_TARGET="client";
-${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
-if (( $? != 0 )); then
-  logE "Failed to build client distribution packages";
-  exit 1;
-fi
-logI "Building server source and binary distribution packages";
-rm -rf "raven_fathom_server.egg-info";
-export FATHOM_BUILD_TARGET="server";
-${_PYTHON_EXEC} -m build $quiet_arg --outdir "${_DIST_DIRECTORY}" --no-isolation;
-if (( $? != 0 )); then
-  logE "Failed to build server distribution packages";
-  exit 1;
-fi
-
 
 if [[ $ARG_NATIVE_PACKAGE == true ]]; then
   logI "Building Debian native installable package";

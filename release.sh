@@ -197,9 +197,14 @@ if ! command -v "twine" &> /dev/null; then
   exit 1;
 fi
 
-# Build and test
-if ! bash build.sh; then
-  exit $?;
+if ! [ -d  "${_DIST_DIRECTORY}" ]; then
+  logI "Building distributables for release";
+  # Build and test
+  if ! bash build.sh; then
+    exit $?;
+  fi
+else
+  logI "Using built distributables in ${_DIST_DIRECTORY}";
 fi
 
 logI "Running distribution checks";

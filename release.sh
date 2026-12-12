@@ -1,6 +1,5 @@
 #!/bin/bash
 # Release script for the Fathom application.
-# This will release Python wheels to PyPI.
 
 USAGE="Usage: release.sh [options]";
 
@@ -9,33 +8,28 @@ Handles release versions of the Fathom application.
 
 ${USAGE}
 
+Run this script from a development version on the master branch to create a
+release candidate. The release candidate is committed and pushed to the staging
+branch. After the staged packages have been inspected, run this script again
+from the staging branch to merge the release into master and create its tag.
+
 Options:
 
-  [--bump-version] <IDENT>
-                   Bump the project version, where <IDENT> is either 'M' for major,
-                   'm' for minor or 'p' for patch. This option will result in the
-                   project version being incremented at the corresponding level.
-                   A Git commit for the version change is created.
+  [--bump-version] <IDENT> Bump the project version, where IDENT is either 'M'
+                           for major, 'm' for minor or 'p' for patch. A commit
+                           containing the version change is created.
 
-  [--testpypi]     Upload the build artifacts to the TestPyPI package index
-                   instead of the real index.
-
-  [-?|--help]  Show this help message.
+  [-?|--help]              Show this help message.
 EOS
 )
 
-# Arg flags
 ARG_BUMP_VERSION=false;
-ARG_TESTPYPI=false;
 ARG_SHOW_HELP=false;
 
-# Arg helper vars
 arg_check_optarg=false;
-arg_optarg_key="";
 arg_optarg_required="";
 arg_opt_arg="";
 
-# Parse all arguments given to this script
 for arg in "$@"; do
   if [[ $arg_check_optarg == true ]]; then
     arg_check_optarg=false;
@@ -57,47 +51,75 @@ for arg in "$@"; do
     arg_optarg_required="IDENT";
     shift
     ;;
-    --testpypi)
-    ARG_TESTPYPI=true;
-    shift
-    ;;
     -\?|--help)
     ARG_SHOW_HELP=true;
     shift
     ;;
     *)
-    # Unknown Argument
     echo "Unknown argument: '$arg'";
     echo "$USAGE";
     echo "";
-    echo "Run 'deploy.sh --help' for more information";
+    echo "Run 'release.sh --help' for more information";
     exit 1;
     ;;
   esac
 done
 
-# Check if help is triggered
+if [ -n "$arg_optarg_required" ]; then
+  echo "Missing required option argument '${arg_optarg_required}'";
+  exit 1;
+fi
+
 if [[ $ARG_SHOW_HELP == true ]]; then
   echo "$HELP_TEXT";
   exit 0;
 fi
 
-# Source setup script
-SETUPSH_VIRTUALENV_AUTO_ACTIVATE="0";
-if ! source "setup.sh"; then
+if ! source ".global.sh"; then
+  echo "ERROR: Failed to source .global.sh" >&2;
+  exit 1;
+fi
+
+git_current_status=$(git status --porcelain);
+if [ -n "$git_current_status" ]; then
+  logW "You have uncommitted or unstaged changes in your working tree.";
+  logW "Please first commit or discard the following changes:";
+  echo "$git_current_status";
   exit 1;
 fi
 
 readonly FILE_VERSION="VERSION";
 readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
+readonly STAGING_BRANCH="staging";
 readonly SRC_REPO_URL="https://github.com/raven-computing/fathom";
 
+VERSION="";
+VERSION_BASE="";
+VERSION_EXTENSION="";
+NEW_VERSION="";
+NEW_VERSION_BASE="";
+
+function prompt_confirmation() {
+  local answer="";
+  read -r -p "[INPUT] " answer;
+  case "$answer" in
+    1|YES|yes|Yes|Y|y|true|True)
+    return 0;
+    ;;
+    *)
+    return 1;
+    ;;
+  esac
+}
+
 function read_version() {
-  if [ -r "$FILE_VERSION" ]; then
-    VERSION=$(head -n 1 "$FILE_VERSION");
-    VERSION_BASE="${VERSION%%-*}";
+  if [ ! -r "$FILE_VERSION" ]; then
+    logE "Version file '${FILE_VERSION}' is missing.";
+    exit 1;
   fi
-  local version_re="^[0-9]+\.[0-9]+\.[0-9]+(-(dev|alpha[0-9]*|beta[0-9]*))?$";
+  VERSION=$(head -n 1 "$FILE_VERSION");
+  VERSION_BASE="${VERSION%%-*}";
+  local version_re="^[0-9]+\.[0-9]+\.[0-9]+(-(dev|alpha[0-9]*|beta[0-9]+))?$";
   if ! [[ $VERSION =~ $version_re ]]; then
     logW "Version specified in file '${FILE_VERSION}' has an invalid format. Abort.";
     exit 1;
@@ -107,10 +129,8 @@ function read_version() {
 
 function update_version() {
   local version_change_index="$1";
+  local extension="$2";
   local version_array=( ${VERSION_BASE//./ } );
-  local version_major="${version_array[0]}";
-  local version_minor="${version_array[1]}";
-  local version_patch="${version_array[2]}";
   if [ -n "$version_change_index" ]; then
     local version_new_value=$(( ${version_array[$version_change_index]} + 1 ));
     version_array[version_change_index]="$version_new_value";
@@ -119,13 +139,14 @@ function update_version() {
       version_array[version_change_index]="0";
     done
   fi
-  local new_version="${version_array[0]}.${version_array[1]}.${version_array[2]}";
-  local new_version_base="$new_version";
-  if [ -n "$VERSION_EXTENSION" ]; then
-    new_version="${new_version}${VERSION_EXTENSION}";
-  fi
-  NEW_VERSION="$new_version";
-  NEW_VERSION_BASE="$new_version_base";
+  NEW_VERSION_BASE="${version_array[0]}.${version_array[1]}.${version_array[2]}";
+  NEW_VERSION="${NEW_VERSION_BASE}${extension}";
+}
+
+function update_beta_version() {
+  local beta_number="${VERSION_EXTENSION#-beta}";
+  NEW_VERSION_BASE="$VERSION_BASE";
+  NEW_VERSION="${VERSION_BASE}-beta$((beta_number + 1))";
 }
 
 function write_version() {
@@ -140,8 +161,7 @@ function write_version() {
   elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
     changelog_content="  * This is a pre-release version.";
   else
-    change_link="See [Changelog](${SRC_REPO_URL}/blob/v${NEW_VERSION_BASE}/CHANGELOG.md)."
-    changelog_content="  * This is a release version. ${change_link}";
+    changelog_content="  * This is a release version.";
   fi
   local changelog_date;
   changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
@@ -154,6 +174,146 @@ function write_version() {
     cat "$FILE_DEBIAN_CHANGELOG";
   } > "$changelog_tmp";
   mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+}
+
+function commit_version_change() {
+  git add "$FILE_VERSION" "$FILE_DEBIAN_CHANGELOG";
+  if ! git commit -m "$1" --no-signoff; then
+    logE "Failed to commit changes";
+    exit 1;
+  fi
+}
+
+function commit_release_candidate() {
+  read_version;
+  if [[ "$VERSION_EXTENSION" == "-dev" ]]; then
+    update_version "" "";
+  elif [[ "$VERSION_EXTENSION" =~ ^-beta[0-9]+$ ]]; then
+    NEW_VERSION="$VERSION";
+    NEW_VERSION_BASE="$VERSION_BASE";
+  else
+    logW "Version ${VERSION} is neither a development version nor a beta version. Abort.";
+    exit 1;
+  fi
+
+  logI "You are about to create a release candidate for version ${NEW_VERSION}";
+  logI "Do you want to continue? (y/N)";
+  if ! prompt_confirmation; then
+    logI "Abort";
+    exit 2;
+  fi
+  if git show-ref --verify --quiet "refs/heads/${STAGING_BRANCH}" \
+    || git ls-remote --exit-code --heads origin "$STAGING_BRANCH" &> /dev/null; then
+
+    logW "Branch '${STAGING_BRANCH}' already exists.";
+    logW "A release candidate has already been prepared.";
+    logW "Delete the staging branch to cancel it, or confirm the release from that branch.";
+    exit 1;
+  fi
+  if ! git checkout -b "$STAGING_BRANCH"; then
+    logE "Failed to create '${STAGING_BRANCH}' branch";
+    exit 1;
+  fi
+  if [[ "$NEW_VERSION" != "$VERSION" ]]; then
+    logI "Setting version of release candidate to ${NEW_VERSION}";
+    write_version;
+    commit_version_change "Release v${NEW_VERSION}";
+  else
+    logI "Keeping beta release version ${NEW_VERSION}";
+  fi
+  logI "Pushing staging branch";
+  if ! git push --set-upstream origin "$STAGING_BRANCH"; then
+    logE "Failed to push changes";
+    exit 1;
+  fi
+
+  local workflow_url="${SRC_REPO_URL}/actions/workflows/staging.yaml";
+  echo "";
+  logI "The release candidate for v${NEW_VERSION} has been prepared.";
+  logI "The current branch is '${STAGING_BRANCH}'.";
+  logI "Check the staging workflow and inspect its packages at:";
+  logI "$workflow_url";
+  echo "";
+  logI "To CANCEL the release, delete the staging branch.";
+  logI "To CONFIRM the release, run release.sh again from the staging branch.";
+  echo "";
+}
+
+function commit_release() {
+  read_version;
+  if [ -n "$VERSION_EXTENSION" ] \
+    && ! [[ "$VERSION_EXTENSION" =~ ^-beta[0-9]+$ ]]; then
+
+    logW "Version ${VERSION} is not a final or beta release version. Abort.";
+    exit 1;
+  fi
+
+  logI "You are about to release version ${VERSION} of Fathom";
+  logI "Do you confirm that this version should be released? (y/N)";
+  if ! prompt_confirmation; then
+    logI "Abort";
+    exit 2;
+  fi
+  if ! git pull --ff-only origin "$STAGING_BRANCH"; then
+    logE "Failed to sync staging branch";
+    exit 1;
+  fi
+  if ! git checkout master; then
+    logE "Failed to switch to master branch";
+    exit 1;
+  fi
+  if ! git pull --ff-only; then
+    logE "Failed to sync master branch";
+    exit 1;
+  fi
+
+  local release_tag="v${VERSION}";
+  if [ -n "$(git tag -l "$release_tag")" ]; then
+    logE "A commit tag '${release_tag}' already exists";
+    exit 1;
+  fi
+  logI "Merging staging branch into master";
+  if ! git merge --no-ff -m "Release v${VERSION}" --no-signoff "$STAGING_BRANCH"; then
+    logE "Failed to merge staging branch";
+    exit 1;
+  fi
+  logI "Creating signed tag $release_tag";
+  if ! git tag -s -m "Release v${VERSION}" "$release_tag"; then
+    logE "Failed to create signed release tag";
+    exit 1;
+  fi
+
+  logI "Preparing next version";
+  if [[ "$VERSION_EXTENSION" =~ ^-beta[0-9]+$ ]]; then
+    update_beta_version;
+  else
+    update_version "2" "-dev";
+  fi
+  write_version;
+  commit_version_change "Bump version to ${NEW_VERSION}";
+
+  logI "Pushing release";
+  if ! git push origin master "$release_tag"; then
+    logE "Failed to push release";
+    exit 1;
+  fi
+  logI "Deleting staging branch";
+  if ! git push origin --delete "$STAGING_BRANCH"; then
+    logE "Failed to delete remote staging branch";
+    exit 1;
+  fi
+  if ! git branch -D "$STAGING_BRANCH"; then
+    logE "Failed to delete local staging branch";
+    exit 1;
+  fi
+  if ! git fetch --prune; then
+    logE "Failed to sync";
+    exit 1;
+  fi
+
+  echo "";
+  logI "Fathom v${VERSION} has been released.";
+  echo "";
 }
 
 function bump_version() {
@@ -170,65 +330,27 @@ function bump_version() {
     exit 1;
   fi
   read_version;
-  update_version $version_ident_index;
+  update_version "$version_ident_index" "$VERSION_EXTENSION";
   logI "Bumping current version ${VERSION}";
   write_version;
   logI "The new version is ${NEW_VERSION}";
-  logI "Committing version change";
-  git add . && git commit -m "Bump version" --no-signoff;
-  if (( $? != 0 )); then
-    logE "Failed to commit changes";
-    exit 1;
-  fi
+  commit_version_change "Bump version to ${NEW_VERSION}";
 }
 
+CURRENT_BRANCH="$(git branch --show-current)";
+
 if [[ $ARG_BUMP_VERSION == true ]]; then
-  if [ -z "$arg_opt_arg" ]; then
-    logE "Missing required option argument '${arg_optarg_required}'";
-    exit 1;
-  fi
   bump_version "$arg_opt_arg";
   exit 0;
 fi
 
-# Dependencies
-if ! command -v "twine" &> /dev/null; then
-  logE "Could not find requirement 'twine'";
+if [[ "$CURRENT_BRANCH" == "master" ]]; then
+  commit_release_candidate;
+elif [[ "$CURRENT_BRANCH" == "$STAGING_BRANCH" ]]; then
+  commit_release;
+else
+  logW "Can only operate from within the 'master' or '${STAGING_BRANCH}' branch. Abort.";
   exit 1;
 fi
 
-if ! [ -d  "${_DIST_DIRECTORY}" ]; then
-  logI "Building distributables for release";
-  # Build and test
-  if ! bash build.sh; then
-    exit $?;
-  fi
-else
-  logI "Using built distributables in ${_DIST_DIRECTORY}";
-fi
-
-logI "Running distribution checks";
-twine check "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
-if (( $? != 0 )); then
-  logE "Distribution checks have failed";
-  exit 1;
-fi
-logI "All distribution checks have passed";
-
-if [[ $ARG_TESTPYPI == true ]]; then
-  logI "Uploading distributions to TestPyPI";
-  twine upload --repository testpypi "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
-  if (( $? != 0 )); then
-    logE "Failed to upload distributions";
-    exit 1;
-  fi
-else
-  logI "Uploading distributions to PyPI";
-  twine upload "${_DIST_DIRECTORY}"/*.{whl,tar.gz};
-  if (( $? != 0 )); then
-    logE "Failed to upload distributions";
-    exit 1;
-  fi
-fi
-logI "Distributions have been successfully uploaded";
 exit 0;

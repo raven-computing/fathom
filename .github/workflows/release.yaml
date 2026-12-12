@@ -1,0 +1,64 @@
+name: 'Release'
+on:
+  push:
+    tags:
+      - 'v[0-9]+\.[0-9]+\.[0-9]+'
+      - 'v[0-9]+\.[0-9]+\.[0-9]+-beta[0-9]+'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  package:
+    name: 'Package'
+    uses: ./.github/workflows/package.yaml
+
+  publish-pypi:
+    name: 'Publish ${{ matrix.package }} to PyPI'
+    needs: package
+    runs-on: ubuntu-latest
+    environment: pypi-${{ matrix.package }}
+    strategy:
+      matrix:
+        package: [base, client, server]
+
+    steps:
+      - name: 'Download Python Package'
+        uses: actions/download-artifact@v7
+        with:
+          name: fathom-package-python-${{ matrix.package }}
+          path: dist
+
+      - name: 'Publish Python Package'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  create-release:
+    name: 'Create GitHub Release'
+    needs: [package, publish-pypi]
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{github.ref_name}}
+
+    steps:
+      - name: 'Create Distribution Directory'
+        run: mkdir -p build/dist
+
+      - name: 'Download Packages'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: fathom-*
+          path: build/dist
+          merge-multiple: true
+
+      - name: 'Create Release'
+        run: >-
+          gh release create "$RELEASE_VERSION"
+          --verify-tag
+          --title "$RELEASE_VERSION"
+          --notes-file ".github/release-notes.md"
+          ./build/dist/*

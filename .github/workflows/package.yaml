@@ -1,0 +1,79 @@
+name: 'Package'
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: 'Test'
+    uses: ./.github/workflows/test.yaml
+
+  package:
+    name: 'Build Packages'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@v6
+
+      - name: 'Set up Python'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: 'Install Dependencies'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          sudo apt-get update
+          sudo apt-get install --yes debhelper dpkg-dev lintian
+
+      - name: 'Build Python Packages'
+        run: bash build.sh --skip-tests
+
+      - name: 'Check Python Packages'
+        run: python -m twine check build/dist/*.whl build/dist/*.tar.gz
+
+      - name: 'Build Native Debian Package'
+        run: bash build.sh --skip-tests --native-package
+
+      - name: 'Upload Base Python Package'
+        uses: actions/upload-artifact@v6
+        with:
+          name: fathom-package-python-base
+          path: |
+            build/dist/raven_fathom_base-*.whl
+            build/dist/raven_fathom_base-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 'Upload Client Python Package'
+        uses: actions/upload-artifact@v6
+        with:
+          name: fathom-package-python-client
+          path: |
+            build/dist/raven_fathom_client-*.whl
+            build/dist/raven_fathom_client-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 'Upload Server Python Package'
+        uses: actions/upload-artifact@v6
+        with:
+          name: fathom-package-python-server
+          path: |
+            build/dist/raven_fathom_server-*.whl
+            build/dist/raven_fathom_server-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 'Upload Debian Package'
+        uses: actions/upload-artifact@v6
+        with:
+          name: fathom-package-debian-server
+          path: build/dist/*.deb
+          if-no-files-found: error
+          retention-days: 7

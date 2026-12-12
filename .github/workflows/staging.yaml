@@ -1,0 +1,35 @@
+name: 'Staging'
+on:
+  push:
+    branches: ['staging']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  package:
+    name: 'Package'
+    uses: ./.github/workflows/package.yaml
+
+  publish-testpypi:
+    name: 'Publish ${{ matrix.package }} to TestPyPI'
+    needs: package
+    runs-on: ubuntu-latest
+    environment: testpypi-${{ matrix.package }}
+    strategy:
+      matrix:
+        package: [base, client, server]
+
+    steps:
+      - name: 'Download Python Package'
+        uses: actions/download-artifact@v7
+        with:
+          name: fathom-package-python-${{ matrix.package }}
+          path: dist
+
+      - name: 'Publish Python Package'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/

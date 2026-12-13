@@ -27,6 +27,7 @@ jobs:
         with:
           pattern: fathom-package-python-*
           path: dist
+          merge-multiple: true
 
       - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1

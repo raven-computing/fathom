@@ -100,8 +100,9 @@ NEW_VERSION="";
 NEW_VERSION_BASE="";
 
 function prompt_confirmation() {
+  prompt="$(echo -e "[${_CYAN}INPUT${_NC}] ")";
   local answer="";
-  read -r -p "${_CYAN}[INPUT]${_NC} " answer;
+  read -e -r -p "$prompt" answer;
   case "$answer" in
     1|YES|yes|Yes|Y|y|true|True)
     return 0;

@@ -15,29 +15,27 @@ jobs:
     uses: ./.github/workflows/package.yaml
 
   publish-pypi:
-    name: 'Publish ${{ matrix.package }} to PyPI'
+    name: 'Publish Packages to PyPI'
     needs: package
     runs-on: ubuntu-latest
-    environment: pypi-${{ matrix.package }}
-    strategy:
-      matrix:
-        package: [base, client, server]
+    environment:
+      name: pypi
 
     steps:
-      - name: 'Download Python Package'
+      - name: 'Download Python Packages'
         uses: actions/download-artifact@v7
         with:
-          name: fathom-package-python-${{ matrix.package }}
+          pattern: fathom-package-python-*
           path: dist
 
-      - name: 'Publish Python Package'
+      - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
 
   create-release:
     name: 'Create GitHub Release'
-    needs: [package, publish-pypi]
+    needs: publish-pypi
     runs-on: ubuntu-latest
     env:
       GH_REPO: ${{ github.repository }}
@@ -45,6 +43,9 @@ jobs:
       RELEASE_VERSION: ${{github.ref_name}}
 
     steps:
+      - name: 'Checkout'
+        uses: actions/checkout@v6
+
       - name: 'Create Distribution Directory'
         run: mkdir -p build/dist
 

@@ -13,22 +13,29 @@ jobs:
     uses: ./.github/workflows/package.yaml
 
   publish-testpypi:
-    name: 'Publish ${{ matrix.package }} to TestPyPI'
+    name: 'Publish Packages to TestPyPI'
     needs: package
     runs-on: ubuntu-latest
-    environment: testpypi-${{ matrix.package }}
-    strategy:
-      matrix:
-        package: [base, client, server]
+    environment:
+      name: staging
 
     steps:
-      - name: 'Download Python Package'
+      - name: 'Download Python Packages'
         uses: actions/download-artifact@v7
         with:
-          name: fathom-package-python-${{ matrix.package }}
+          pattern: fathom-package-python-*
           path: dist
+          merge-multiple: true
 
-      - name: 'Publish Python Package'
+      - name: Generate Artifact Attestations
+        uses: actions/attest@v4
+        permissions:
+          attestations: write
+          artifact-metadata: write
+        with:
+          subject-path: "dist/*"
+
+      - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/

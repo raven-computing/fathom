@@ -215,12 +215,12 @@ function commit_release_candidate() {
     exit 1;
   fi
   if [[ "$NEW_VERSION" != "$VERSION" ]]; then
-    logI "Setting version of release candidate to ${NEW_VERSION}";
-    write_version;
-    commit_version_change "Release v${NEW_VERSION}";
+    logI "Setting version to ${NEW_VERSION}";
   else
     logI "Keeping beta release version ${NEW_VERSION}";
   fi
+  write_version;
+  commit_version_change "Release v${NEW_VERSION}";
   logI "Pushing staging branch";
   if ! git push --set-upstream origin "$STAGING_BRANCH"; then
     logE "Failed to push changes";

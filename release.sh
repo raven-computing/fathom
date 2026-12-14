@@ -19,11 +19,15 @@ Options:
                            for major, 'm' for minor or 'p' for patch. A commit
                            containing the version change is created.
 
+  [--cancel]               Cancel a staged release by deleting the staging
+                           branch locally and at the remote.
+
   [-?|--help]              Show this help message.
 EOS
 )
 
 ARG_BUMP_VERSION=false;
+ARG_CANCEL=false;
 ARG_SHOW_HELP=false;
 
 arg_check_optarg=false;
@@ -51,6 +55,10 @@ for arg in "$@"; do
     arg_optarg_required="IDENT";
     shift
     ;;
+    --cancel)
+    ARG_CANCEL=true;
+    shift
+    ;;
     -\?|--help)
     ARG_SHOW_HELP=true;
     shift
@@ -67,6 +75,12 @@ done
 
 if [ -n "$arg_optarg_required" ]; then
   echo "Missing required option argument '${arg_optarg_required}'";
+  exit 1;
+fi
+
+if [[ $ARG_BUMP_VERSION == true && $ARG_CANCEL == true ]]; then
+  echo "Options '--bump-version' and '--cancel' cannot be used together";
+  echo "$USAGE";
   exit 1;
 fi
 
@@ -235,8 +249,8 @@ function commit_release_candidate() {
   logI "Check the staging workflow and inspect its packages at:";
   logI "$workflow_url";
   echo "";
-  logI "To CANCEL the release, delete the staging branch.";
-  logI "To CONFIRM the release, run release.sh again from the staging branch.";
+  logI "To CANCEL the release, run the release.sh script with the --cancel option.";
+  logI "To CONFIRM the release, run the release.sh again from the staging branch.";
   echo "";
 }
 
@@ -317,6 +331,70 @@ function commit_release() {
   echo "";
 }
 
+function cancel_release() {
+  if [[ "$CURRENT_BRANCH" != "master" && "$CURRENT_BRANCH" != "$STAGING_BRANCH" ]]; then
+    logW "Can only cancel a release from within the 'master' or '${STAGING_BRANCH}' branch.";
+    exit 1;
+  fi
+
+  local remote_refs="";
+  if ! remote_refs=$(git ls-remote --heads origin "$STAGING_BRANCH"); then
+    logE "Failed to check for remote staging branch";
+    exit 1;
+  fi
+
+  local remote_exists=false;
+  local local_exists=false;
+  if [ -n "$remote_refs" ]; then
+    remote_exists=true;
+  fi
+  if git show-ref --verify --quiet "refs/heads/${STAGING_BRANCH}"; then
+    local_exists=true;
+  fi
+
+  if [[ "$remote_exists" == false && "$local_exists" == false ]]; then
+    logW "No staged release exists locally or at remote.";
+    exit 1;
+  fi
+
+  logI "You are about to cancel the staged release.";
+  logI "Do you want to continue? (y/N)";
+  if ! prompt_confirmation; then
+    logI "Abort";
+    exit 2;
+  fi
+
+  if [[ "$CURRENT_BRANCH" == "$STAGING_BRANCH" ]]; then
+    if ! git checkout master; then
+      logE "Failed to switch to master branch";
+      exit 1;
+    fi
+  fi
+
+  if [[ "$remote_exists" == true ]]; then
+    logI "Deleting remote staging branch";
+    if ! git push origin --delete "$STAGING_BRANCH"; then
+      logE "Failed to delete remote staging branch";
+      exit 1;
+    fi
+  fi
+  if [[ "$local_exists" == true ]]; then
+    logI "Deleting local staging branch";
+    if ! git branch -D "$STAGING_BRANCH"; then
+      logE "Failed to delete local staging branch";
+      exit 1;
+    fi
+  fi
+  if ! git fetch --prune; then
+    logE "Failed to sync";
+    exit 1;
+  fi
+
+  echo "";
+  logI "The staged release has been cancelled.";
+  echo "";
+}
+
 function bump_version() {
   local ident="$1";
   local version_ident_index="";
@@ -342,6 +420,11 @@ CURRENT_BRANCH="$(git branch --show-current)";
 
 if [[ $ARG_BUMP_VERSION == true ]]; then
   bump_version "$arg_opt_arg";
+  exit 0;
+fi
+
+if [[ $ARG_CANCEL == true ]]; then
+  cancel_release;
   exit 0;
 fi
 

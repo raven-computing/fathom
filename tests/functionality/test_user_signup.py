@@ -63,7 +63,7 @@ class TestClientUserSignup(TestCase, ProjectFixture, ConfigurationFixture):
         self.assertClientFailure(
             "Deployment should fail for a user in onboarding state"
         )
-        self.assertClientStdoutContains("Deployment FAILED")
+        self.assertClientStdoutContains("Deployment has failed")
         self.assertClientStdoutContains(
             "Deployment authorization not granted"
         )

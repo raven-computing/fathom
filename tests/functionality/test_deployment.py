@@ -83,7 +83,7 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         self.client.execute("deploy")
 
         self.assertClientSuccess()
-        self.assertClientStdoutContains("Deployment SUCCESSFUL")
+        self.assertClientStdoutContains("Deployment successful")
         self.assertServerIsRunning()
         self.assertProjectIsDeployedOnServer(self.project)
 
@@ -166,7 +166,7 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         self.client.execute("deploy")
 
         self.assertClientFailure()
-        self.assertClientStdoutContains("Deployment FAILED")
+        self.assertClientStdoutContains("Deployment has failed")
         self.assertClientStdoutContains("that version is already deployed")
         self.assertProjectIsDeployedOnServer(self.project)
 
@@ -179,7 +179,7 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
         self.client.execute("deploy", "--overwrite-existing")
 
         self.assertClientSuccess()
-        self.assertClientStdoutContains("Deployment SUCCESSFUL")
+        self.assertClientStdoutContains("Deployment successful")
         self.assertProjectIsDeployedOnServer(self.project)
 
     def test_when_deploying_resources_linkage_symlinks_are_updated(self):
@@ -336,7 +336,7 @@ class TestDeployment(TestCase, ProjectFixture, ConfigurationFixture):
 
         self.client.execute("deploy", "--overwrite-existing")
         self.assertClientSuccess()
-        self.assertClientStdoutContains("Deployment SUCCESSFUL")
+        self.assertClientStdoutContains("Deployment successful")
 
 
 if __name__ == "__main__":

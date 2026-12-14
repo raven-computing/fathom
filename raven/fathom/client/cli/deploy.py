@@ -116,9 +116,9 @@ class DeployCommand(ClientCommand):
         deployment = deployment.deploy()
 
         if deployment.is_successful():
-            LOG.i("Deployment SUCCESSFUL")
+            LOG.i("Deployment successful")
         else:
-            LOG.i("Deployment FAILED")
+            LOG.i("Deployment has failed")
             LOG.i(deployment.info_message or "")
             return ExitStatus.FAILURE
 

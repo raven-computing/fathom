@@ -17,7 +17,9 @@
     "vscode": {
       "extensions": [
         "ms-python.python",
+        "ms-python.debugpy",
         "ms-python.vscode-pylance",
+        "ms-python.pylint",
         "ms-vscode.hexeditor"
       ],
       "settings": {

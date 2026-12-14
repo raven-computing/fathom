@@ -1,2 +1,2 @@
-#### 0.6.0-beta4
-* Beta release
+#### 0.7.0-beta0
+* Beta release.

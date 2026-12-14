@@ -16,7 +16,7 @@ jobs:
     uses: ./.github/workflows/package.yaml
 
   publish-pypi:
-    name: 'Publish Packages to PyPI'
+    name: 'Publish to PyPI'
     needs: package
     runs-on: ubuntu-latest
     environment:
@@ -41,7 +41,7 @@ jobs:
           packages-dir: dist/
 
   create-release:
-    name: 'Create GitHub Release'
+    name: 'Create Release'
     needs: publish-pypi
     runs-on: ubuntu-latest
     env:

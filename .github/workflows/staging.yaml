@@ -15,7 +15,7 @@ jobs:
     uses: ./.github/workflows/package.yaml
 
   publish-testpypi:
-    name: 'Publish Packages to TestPyPI'
+    name: 'Publish to TestPyPI'
     needs: package
     runs-on: ubuntu-latest
     environment:

@@ -59,7 +59,7 @@ jobs:
       - name: 'Download Packages'
         uses: actions/download-artifact@v7
         with:
-          pattern: fathom-*
+          pattern: fathom-package-*
           path: build/dist
           merge-multiple: true
 

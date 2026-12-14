@@ -170,38 +170,40 @@ function update_beta_version() {
 }
 
 function write_version() {
+  local extra="$1";
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
 
-  local debian_version="${NEW_VERSION/-dev/~dev}";
-  debian_version="${debian_version/-alpha/~alpha}";
-  debian_version="${debian_version/-beta/~beta}";
-
-  local current_debian_version="";
-  if [ -r "$FILE_DEBIAN_CHANGELOG" ]; then
-    current_debian_version=$(dpkg-parsechangelog \
-      --file "$FILE_DEBIAN_CHANGELOG" \
-      -S Version 2>/dev/null);
-  fi
-  if [ "$current_debian_version" != "$debian_version" ]; then
-    local changelog_content;
-    if [[ "$NEW_VERSION" == *-dev ]]; then
-      changelog_content="  * This is a development version.";
-    elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
-      changelog_content="  * This is a pre-release version.";
-    else
-      changelog_content="  * This is a release version.";
+  if [[ "$extra" == "$FILE_DEBIAN_CHANGELOG" ]]; then
+    local debian_version="${NEW_VERSION/-dev/~dev}";
+    debian_version="${debian_version/-alpha/~alpha}";
+    debian_version="${debian_version/-beta/~beta}";
+    local current_debian_version="";
+    if [ -r "$FILE_DEBIAN_CHANGELOG" ]; then
+      current_debian_version=$(dpkg-parsechangelog \
+        --file "$FILE_DEBIAN_CHANGELOG" \
+        -S Version 2>/dev/null);
     fi
-    local changelog_date;
-    changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
+    if [ "$current_debian_version" != "$debian_version" ]; then
+      local changelog_content;
+      if [[ "$NEW_VERSION" == *-dev ]]; then
+        changelog_content="  * This is a development version.";
+      elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
+        changelog_content="  * This is a pre-release version.";
+      else
+        changelog_content="  * This is a release version.";
+      fi
+      local changelog_date;
+      changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
 
-    local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
-    {
-      printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
-      printf '%s\n\n' "$changelog_content";
-      printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
-      cat "$FILE_DEBIAN_CHANGELOG";
-    } > "$changelog_tmp";
-    mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+      local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
+      {
+        printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
+        printf '%s\n\n' "$changelog_content";
+        printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
+        cat "$FILE_DEBIAN_CHANGELOG";
+      } > "$changelog_tmp";
+      mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+    fi
   fi
 }
 
@@ -248,7 +250,7 @@ function commit_release_candidate() {
   else
     logI "Keeping beta release version ${NEW_VERSION}";
   fi
-  write_version;
+  write_version "$FILE_DEBIAN_CHANGELOG";
   commit_version_change "Release v${NEW_VERSION}";
   logI "Pushing staging branch";
   if ! git push --set-upstream origin "$STAGING_BRANCH"; then

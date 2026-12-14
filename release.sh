@@ -367,7 +367,7 @@ function cancel_release() {
   fi
 
   if [[ "$remote_exists" == false && "$local_exists" == false ]]; then
-    logW "No staged release exists locally or at remote.";
+    logW "No staged release found.";
     exit 1;
   fi
 

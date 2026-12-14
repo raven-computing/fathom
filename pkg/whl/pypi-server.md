@@ -1,5 +1,7 @@
 # Fathom Server
 
+[[Base](../raven-fathom-base/) · [Client](../raven-fathom-client/) · Server]
+
 The Fathom server receives documentation resources from Fathom clients and
 deploys them to configured locations. It provides the `fathom-server` command
 for initial setup and running the service.

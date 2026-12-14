@@ -1,5 +1,7 @@
 # Fathom Base
 
+[Base · [Client](../raven-fathom-client/) · [Server](../raven-fathom-server/)]
+
 This package contains the shared functionality used by the Fathom client and
 server components. It is installed automatically as a dependency of
 `raven-fathom-client` and `raven-fathom-server`.

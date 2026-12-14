@@ -1,5 +1,7 @@
 # Fathom Client
 
+[[Base](../raven-fathom-base/) · Client · [Server](../raven-fathom-server/)]
+
 The Fathom client packages documentation resources and sends them to a Fathom
 server for deployment. It provides the `fathom` command-line application and
 the Python API in the `raven.fathom.client` namespace.

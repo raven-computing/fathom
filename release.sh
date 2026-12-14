@@ -94,6 +94,11 @@ if ! source ".global.sh"; then
   exit 1;
 fi
 
+if ! command -v dpkg-parsechangelog &> /dev/null; then
+  logE "Required command 'dpkg-parsechangelog' is not available";
+  exit 1;
+fi
+
 git_current_status=$(git status --porcelain);
 if [ -n "$git_current_status" ]; then
   logW "You have uncommitted or unstaged changes in your working tree.";
@@ -170,25 +175,34 @@ function write_version() {
   local debian_version="${NEW_VERSION/-dev/~dev}";
   debian_version="${debian_version/-alpha/~alpha}";
   debian_version="${debian_version/-beta/~beta}";
-  local changelog_content;
-  if [[ "$NEW_VERSION" == *-dev ]]; then
-    changelog_content="  * This is a development version.";
-  elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
-    changelog_content="  * This is a pre-release version.";
-  else
-    changelog_content="  * This is a release version.";
-  fi
-  local changelog_date;
-  changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
 
-  local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
-  {
-    printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
-    printf '%s\n\n' "$changelog_content";
-    printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
-    cat "$FILE_DEBIAN_CHANGELOG";
-  } > "$changelog_tmp";
-  mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+  local current_debian_version="";
+  if [ -r "$FILE_DEBIAN_CHANGELOG" ]; then
+    current_debian_version=$(dpkg-parsechangelog \
+      --file "$FILE_DEBIAN_CHANGELOG" \
+      -S Version 2>/dev/null);
+  fi
+  if [ "$current_debian_version" != "$debian_version" ]; then
+    local changelog_content;
+    if [[ "$NEW_VERSION" == *-dev ]]; then
+      changelog_content="  * This is a development version.";
+    elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
+      changelog_content="  * This is a pre-release version.";
+    else
+      changelog_content="  * This is a release version.";
+    fi
+    local changelog_date;
+    changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
+
+    local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
+    {
+      printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
+      printf '%s\n\n' "$changelog_content";
+      printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
+      cat "$FILE_DEBIAN_CHANGELOG";
+    } > "$changelog_tmp";
+    mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+  fi
 }
 
 function commit_version_change() {

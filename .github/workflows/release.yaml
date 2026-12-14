@@ -29,6 +29,11 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Generate Artifact Attestations
+        uses: actions/attest@v4
+        with:
+          subject-path: "dist/*"
+
       - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:

@@ -22,17 +22,24 @@ jobs:
       name: staging
 
     steps:
+      - name: 'Download Built Packages'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: fathom-package-*
+          path: build/dist
+          merge-multiple: true
+
+      - name: Generate Artifact Attestations
+        uses: actions/attest@v4
+        with:
+          subject-path: "build/dist/*"
+
       - name: 'Download Python Packages'
         uses: actions/download-artifact@v7
         with:
           pattern: fathom-package-python-*
           path: dist
           merge-multiple: true
-
-      - name: Generate Artifact Attestations
-        uses: actions/attest@v4
-        with:
-          subject-path: "dist/*"
 
       - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1

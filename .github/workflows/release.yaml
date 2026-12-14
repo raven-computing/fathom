@@ -9,6 +9,8 @@ on:
 permissions:
   contents: write
   id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   package:
@@ -23,17 +25,24 @@ jobs:
       name: pypi
 
     steps:
+      - name: 'Download Built Packages'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: fathom-package-*
+          path: build/dist
+          merge-multiple: true
+
+      - name: Generate Artifact Attestations
+        uses: actions/attest@v4
+        with:
+          subject-path: "build/dist/*"
+
       - name: 'Download Python Packages'
         uses: actions/download-artifact@v7
         with:
           pattern: fathom-package-python-*
           path: dist
           merge-multiple: true
-
-      - name: Generate Artifact Attestations
-        uses: actions/attest@v4
-        with:
-          subject-path: "dist/*"
 
       - name: 'Publish Python Packages'
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -52,9 +61,6 @@ jobs:
     steps:
       - name: 'Checkout'
         uses: actions/checkout@v6
-
-      - name: 'Create Distribution Directory'
-        run: mkdir -p build/dist
 
       - name: 'Download Packages'
         uses: actions/download-artifact@v7

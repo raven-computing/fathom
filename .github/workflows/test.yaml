@@ -22,7 +22,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: 'pip'
 
       - name: Install Dependencies
@@ -50,7 +50,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: 'pip'
 
       - name: Install Dependencies
@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python_version: ["3.11", "3.14"]
+        python_version: ["3.11", "3.15"]
         os: ["ubuntu-latest", "windows-latest"]
         include:
           - os: ubuntu-latest

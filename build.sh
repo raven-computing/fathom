@@ -196,8 +196,12 @@ if [[ $ARG_DOCS == true ]]; then
     logE "MkDocs finished with exit status $mkdocs_status";
   else
     page_label="build/site/index.html";
-    page_url="file://${PWD}/${page_label}";
-    page_link="\e]8;;${page_url}\e\\\\${page_label}\e]8;;\e\\\\";
+    if tty --silent; then
+      page_url="file://${PWD}/${page_label}";
+      page_link="\e]8;;${page_url}\e\\\\${page_label}\e]8;;\e\\\\";
+    else
+      page_link="$page_label";
+    fi
     logI "Documentation HTML page is available at ${page_link}";
   fi
   exit $mkdocs_status;

@@ -77,7 +77,7 @@ from raven.fathom.base.exceptions import FathomBaseException
 
 
 # The HTTP header name used by clients for authentication to the server.
-HTTP_HEADER_CLIENT_AUTHENTICATION = "Fathom-Authentication"
+HTTP_HEADER_CLIENT_AUTHENTICATION: Final = "Fathom-Authentication"
 
 
 class HttpException(FathomBaseException):

@@ -23,12 +23,13 @@ from setuptools import setup, find_namespace_packages
 COMPONENT_ROOT = os.path.abspath(os.path.dirname(__file__))
 
 with open(os.path.join(COMPONENT_ROOT, "VERSION"), encoding="UTF-8") as f:
-    VERSION = (
-        f.read()
-        .strip()
-        .replace("-dev", ".dev0")
-        .replace("-alpha", "a")
-        .replace("-beta", "b")
+    VERSION = f.read().strip()
+    VERSION_PY = VERSION.replace(
+        "-dev", ".dev0"
+    ).replace(
+        "-alpha", "a"
+    ).replace(
+        "-beta", "b"
     )
 
 
@@ -95,7 +96,7 @@ namespace_packages = find_namespace_packages(
 
 setup(
     name=PACKAGE_NAME,
-    version=VERSION,
+    version=VERSION_PY,
     description="Manage the Release of Documentation",
     long_description=README,
     long_description_content_type="text/markdown",

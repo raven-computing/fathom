@@ -226,9 +226,7 @@ def _load_from_user_config_section(
     server = ServerLocator(domain)
     server.server_name = server_name
     server.secure_connection = (
-        use_secure_connection
-        if use_secure_connection is not None
-        else True
+        use_secure_connection if use_secure_connection is not None else True
     )
     server.port = config.value_of(UserConfiguration.SERVER.PORT)
     server.location = config.value_of(UserConfiguration.SERVER.LOCATION)
@@ -258,8 +256,7 @@ def _load_from_user_config(config: Configuration)-> ServerLocator:
     LOG.i("Which server should be used?")
     selected_name = sys_in.select(available_server_names)
     selected_server_section = [
-        section
-        for section in server_sections
+        section for section in server_sections
         if section.value_of(UserConfiguration.SERVER.NAME) == selected_name
     ][0]
     return _load_from_user_config_section(selected_server_section)

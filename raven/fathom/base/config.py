@@ -1663,6 +1663,10 @@ class ConfigurationLoader:
             self._read_section_value(section, key_name, value)
 
     def _read_section_value(self, section, key, value):
+        value = value.strip()
+        if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+            value = value[1:-1]
+
         config_key = None
         known_keys = None
         if self._definition is not None:

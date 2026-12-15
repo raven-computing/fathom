@@ -1628,6 +1628,32 @@ class TestConfigurationLoader(TestCase):
         self.assertIsInstance(config, Configuration)
         self.assert_configuration_equal(config, self.config_obj)
 
+    def test_load_strips_surrounding_double_quotes(self):
+        config_text = r"""
+[My-Section-A]
+my.config.key.a="Some string value"
+my.config.key.b="true"
+"""
+        loader = ConfigurationLoader(
+            FakeTestConfig,
+            enable_validation=True
+        )
+
+        config = loader.load(config_text)
+        section = config.get_section(FakeTestConfig.SECTION_A)
+
+        self.assertEqual(
+            section.raw_value_of(FakeTestConfig.SECTION_A.CONFIG_KEY_A),
+            "Some string value"
+        )
+        self.assertEqual(
+            section.value_of(FakeTestConfig.SECTION_A.CONFIG_KEY_A),
+            "Some string value"
+        )
+        self.assertTrue(
+            section.value_of(FakeTestConfig.SECTION_A.CONFIG_KEY_B)
+        )
+
     def test_load_invalid_type_raises(self):
         loader = ConfigurationLoader()
         with self.assertRaises(TypeError):

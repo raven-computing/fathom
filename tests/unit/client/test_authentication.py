@@ -244,6 +244,147 @@ class TestClientAuthentication(TestCase):
         self.assertEqual(auth.username, self.user_name_cli)
         self.assertEqual(auth.password, self.user_password_cli)
 
+    def test_cli_user_only_uses_matching_config_password(self):
+        TestEnvironment.instance().env_vars.clear()
+        auth = load_client_authentication(
+            AppArgs(user=self.user_name_config),
+            self.user_config,
+            self.project_config
+        )
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, self.user_name_config)
+        self.assertEqual(auth.password, self.user_password_config)
+
+    def test_cli_user_only_finds_password_in_another_user_server(self):
+        TestEnvironment.instance().env_vars.clear()
+        other_server = ConfigurationSection(
+            UserConfiguration.SERVER,
+            sequence_number=2,
+        )
+        other_server.set_value(
+            UserConfiguration.SERVER.NAME,
+            "Other",
+        )
+        other_server.set_value(
+            UserConfiguration.SERVER.USERNAME,
+            "OtherUser",
+        )
+        other_server.set_value(
+            UserConfiguration.SERVER.PASSWORD,
+            "OtherPassword",
+        )
+        self.user_config.add_section(other_server)
+
+        auth = load_client_authentication(
+            AppArgs(user="OtherUser"),
+            self.user_config,
+            Configuration(),
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "OtherUser")
+        self.assertEqual(auth.password, "OtherPassword")
+
+    def test_cli_user_only_does_not_reuse_different_config_password(self):
+        TestEnvironment.instance().env_vars.clear()
+        SystemInputPromptMock.instance().inputs.clear()
+        SystemInputPromptMock.instance().inputs.append(
+            self.user_password_in
+        )
+
+        auth = load_client_authentication(
+            AppArgs(user="DifferentUser"),
+            self.user_config,
+            self.project_config,
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "DifferentUser")
+        self.assertEqual(auth.password, self.user_password_in)
+
+    def test_cli_password_only_preserves_config_username(self):
+        TestEnvironment.instance().env_vars.clear()
+        auth = load_client_authentication(
+            AppArgs(password=self.user_password_cli),
+            self.user_config,
+            self.project_config,
+        )
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, self.user_name_config)
+        self.assertEqual(auth.password, self.user_password_cli)
+
+    def test_cli_user_only_keeps_matching_project_and_server_password(self):
+        TestEnvironment.instance().env_vars.clear()
+        self.project_server.set_value(
+            ProjectConfiguration.SERVER.USERNAME,
+            "ProjectUser",
+        )
+
+        auth = load_client_authentication(
+            AppArgs(user="ProjectUser"),
+            self.user_config,
+            self.project_config,
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "ProjectUser")
+        self.assertEqual(auth.password, self.user_password_config)
+
+    def test_cli_user_only_can_use_password_without_environment_username(self):
+        env = TestEnvironment.instance()
+        env.env_vars[ENVIRONMENT_VARIABLE_USER_NAME] = ""
+        env.env_vars[ENVIRONMENT_VARIABLE_USER_PASSWORD] = (
+            self.user_password_env
+        )
+
+        auth = load_client_authentication(
+            AppArgs(user="DifferentUser"),
+            Configuration(),
+            Configuration(),
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "DifferentUser")
+        self.assertEqual(auth.password, self.user_password_env)
+
+    def test_cli_user_only_can_use_environment_password_override(self):
+        env = TestEnvironment.instance()
+        env.env_vars[ENVIRONMENT_VARIABLE_USER_NAME] = "EnvironmentUser"
+        env.env_vars[ENVIRONMENT_VARIABLE_USER_PASSWORD] = (
+            self.user_password_env
+        )
+
+        auth = load_client_authentication(
+            AppArgs(user="DifferentUser"),
+            Configuration(),
+            Configuration(),
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "DifferentUser")
+        self.assertEqual(auth.password, self.user_password_env)
+
+    def test_cli_user_only_can_use_project_password_override(self):
+        TestEnvironment.instance().env_vars.clear()
+        self.project_server.set_value(
+            ProjectConfiguration.SERVER.USERNAME,
+            "ProjectUser",
+        )
+        self.project_server.set_value(
+            ProjectConfiguration.SERVER.PASSWORD,
+            "ProjectPassword",
+        )
+
+        auth = load_client_authentication(
+            AppArgs(user="DifferentUser"),
+            Configuration(),
+            self.project_config,
+        )
+
+        self.assertIsInstance(auth, ClientAuthentication)
+        self.assertEqual(auth.username, "DifferentUser")
+        self.assertEqual(auth.password, "ProjectPassword")
+
     def test_returns_auth_with_all_sources_none_prompts_user(self):
         TestEnvironment.instance().env_vars.clear()
         auth = load_client_authentication(

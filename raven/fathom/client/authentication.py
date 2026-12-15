@@ -89,9 +89,44 @@ def _gather_from_user_configuration(
     else:
         LOG.w(
             "Authentication references server '%s' but no such "
-            "server could be found in the user configuration"
+            "server could be found in the user configuration",
+            server_name,
         )
         LOG.w("You might have an outdated or wrong configuration setup")
+
+
+def _find_password_for_username(
+    user_config: Configuration,
+    username: str,
+    server_name: Optional[str] = None,
+) -> str:
+    """Finds the password associated with a username in user configuration."""
+    available_servers = user_config.get_repeatable_sections(
+        UserConfiguration.SERVER
+    )
+    if server_name:
+        for server in available_servers:
+            if (
+                server.value_of(UserConfiguration.SERVER.NAME) == server_name
+                and server.value_of(
+                    UserConfiguration.SERVER.USERNAME
+                ) == username
+            ):
+                password = server.value_of(
+                    UserConfiguration.SERVER.PASSWORD
+                )
+                if password:
+                    return password
+
+    for server in available_servers:
+        if server.value_of(UserConfiguration.SERVER.USERNAME) == username:
+            password = server.value_of(
+                UserConfiguration.SERVER.PASSWORD
+            )
+            if password:
+                return password
+
+    return ""
 
 
 def _gather_from_configuration(
@@ -130,8 +165,43 @@ def _gather_from_environment(
     _set_client_authentication(auth, username, password)
 
 
-def _gather_from_cli_arguments(auth: ClientAuthentication, args: "AppArgs"):
-    _set_client_authentication(auth, args.user, args.password)
+def _gather_from_cli_arguments(
+    auth: ClientAuthentication,
+    args: "AppArgs",
+    user_config: Configuration,
+    project_config: Configuration,
+    server_name: Optional[str],
+    environment_password: str,
+):
+    if args.password:
+        auth.password = args.password
+
+    if args.user:
+        lower_username = auth.username
+        lower_password = auth.password
+        auth.username = args.user
+
+        if not args.password:
+            password = _find_password_for_username(
+                user_config,
+                args.user,
+                server_name,
+            )
+            if password:
+                auth.password = password
+            else:
+                auth.password = ""
+
+                if environment_password:
+                    auth.password = environment_password
+                elif _has_server_entry(project_config):
+                    project_password = project_config.value_of(
+                        ProjectConfiguration.SERVER.PASSWORD
+                    )
+                    if project_password:
+                        auth.password = project_password
+                    elif lower_password and lower_username == args.user:
+                        auth.password = lower_password
 
 
 def _validate_username(entered_input: str) -> bool:
@@ -192,6 +262,11 @@ def load_client_authentication(
     refer to a specific server in its server section, in which case the
     corresponding server information is looked up in the user configuration.
 
+    A username specified through the command line takes precedence over
+    lower-priority usernames. If no command-line password is specified, the
+    corresponding password is looked up for that username in the user
+    configuration before lower-priority password sources are considered.
+
     Args:
         args (AppArgs): The command line arguments. May be empty.
         user_config (Configuration): The user configuration. May be empty.
@@ -211,7 +286,18 @@ def load_client_authentication(
         project_config,
         server_name,
     )
-    _gather_from_environment(authentication, SystemEnvironment.instance())
-    _gather_from_cli_arguments(authentication, args)
+    environment = SystemEnvironment.instance()
+    environment_password = environment.get_variable(
+        ENVIRONMENT_VARIABLE_USER_PASSWORD
+    ) or ""
+    _gather_from_environment(authentication, environment)
+    _gather_from_cli_arguments(
+        authentication,
+        args,
+        user_config,
+        project_config,
+        server_name,
+        environment_password,
+    )
     _gather_from_user_prompt(authentication, InputPrompt.instance())
     return authentication

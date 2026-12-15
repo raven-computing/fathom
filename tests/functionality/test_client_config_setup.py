@@ -98,6 +98,34 @@ class TestClientProjectConfigSetup(TestCase):
 
     AUTO_START_SERVER = False
 
+    def test_setup_config_project_ignores_repository_docs_config(self):
+        config_file = self.client.get_project_configuration_file()
+        self.assertFalse(config_file.exists())
+
+        self.client.execute("setup", "config", "project")
+
+        self.assertClientSuccess()
+        self.assertTrue(config_file.is_regular_file())
+        self.assertNotIn(
+            "docs/fathom.cfg",
+            self.client.stdout,
+        )
+
+    def test_setup_config_project_honors_explicit_project_directory(self):
+        project_directory = self.get_client_directory() / "selected-project"
+        config_file = project_directory / "fathom.cfg"
+        project_directory.create_directory_tree()
+        config_file.write_all("[Project]\n")
+
+        self.client.execute(
+            "setup", "config", "project",
+            "--project-directory", str(project_directory),
+        )
+
+        self.assertClientSuccess()
+        self.assertTrue(config_file.is_regular_file())
+        self.assertClientStdoutContains(str(config_file))
+
     def test_setup_config_project_creates_default_file(self):
         config_file = self.client.get_project_configuration_file()
         self.assertFalse(config_file.exists())

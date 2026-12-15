@@ -489,9 +489,34 @@ class ConfigurationManager:
         """
         assert self._args is not None
         project_directory = self._args.project_directory
-        if not project_directory:
-            env = SystemEnvironment.instance()
-            project_directory = env.get_current_working_directory()
+
+        if project_directory:
+            project_directory = File(project_directory)
+            if not project_directory.path.is_absolute():
+                env = SystemEnvironment.instance()
+                project_directory = (
+                    File(env.get_current_working_directory())
+                    / project_directory
+                )
+        else:
+            self._check_mode()
+            if self._mode == ApplicationMode.PRODUCTION:
+                env = SystemEnvironment.instance()
+                project_directory = File(env.get_current_working_directory())
+            elif self._mode == ApplicationMode.TESTING:
+                env = SystemEnvironment.instance()
+                env_cwd = File(env.get_current_working_directory())
+                ctx = ApplicationContext.instance()
+                work_dir = ctx.get_working_directory()
+                if env_cwd.path.is_relative_to(work_dir.path):
+                    project_directory = env_cwd
+                else:
+                    project_directory = work_dir
+            elif self._mode == ApplicationMode.DEVELOPMENT:
+                ctx = ApplicationContext.instance()
+                project_directory = ctx.get_working_directory()
+            else:
+                assert False, f"Unknown application mode {self._mode}"
 
         return File(project_directory) / File("fathom.cfg")
 

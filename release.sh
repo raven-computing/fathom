@@ -260,12 +260,14 @@ function commit_release_candidate() {
     exit 1;
   fi
 
+  local workflow_label="Staging Workflow";
   local workflow_url="${SRC_REPO_URL}/actions/workflows/staging.yaml";
+  local workflow_link="\e]8;;${workflow_url}\e\\\\${workflow_label}\e]8;;\e\\\\";
   echo "";
   logI "The release candidate for v${NEW_VERSION} has been prepared.";
   logI "The current branch is '${STAGING_BRANCH}'.";
-  logI "Check the staging workflow and inspect its packages at:";
-  logI "$workflow_url";
+  logI "You can now perform manual checks and inspect packages at:";
+  logI "Check the ${workflow_link}.";
   echo "";
   logI "To CANCEL the release, run the release.sh script with the --cancel option.";
   logI "To CONFIRM the release, run the release.sh again from the staging branch.";

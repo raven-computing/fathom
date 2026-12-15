@@ -109,6 +109,7 @@ fi
 
 readonly FILE_VERSION="VERSION";
 readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
+readonly FILE_FATHOM_CONFIG="docs/fathom.cfg";
 readonly STAGING_BRANCH="staging";
 readonly SRC_REPO_URL="https://github.com/raven-computing/fathom";
 
@@ -172,6 +173,7 @@ function update_beta_version() {
 function write_version() {
   local extra="$1";
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
+  sed -i "s/^version=.*/version=${NEW_VERSION}/" "$FILE_FATHOM_CONFIG";
 
   if [[ "$extra" == "$FILE_DEBIAN_CHANGELOG" ]]; then
     local debian_version="${NEW_VERSION/-dev/~dev}";
@@ -208,7 +210,7 @@ function write_version() {
 }
 
 function commit_version_change() {
-  git add "$FILE_VERSION" "$FILE_DEBIAN_CHANGELOG";
+  git add "$FILE_VERSION" "$FILE_DEBIAN_CHANGELOG" "$FILE_FATHOM_CONFIG";
   if ! git commit -m "$1" --no-signoff; then
     logE "Failed to commit changes";
     exit 1;

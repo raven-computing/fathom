@@ -20,5 +20,5 @@ Description: Fathom documentation deployment server
  them to managed filesystem locations.
  .
  This Debian meta-package bundles the Fathom base and server wheels, installs
- them and their third-party Python dependencies in a private virtual
+ them and their third-party Python dependencies via pip in a private virtual
  environment, and never modifies Debian's system Python environment.

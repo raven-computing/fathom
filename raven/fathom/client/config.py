@@ -27,11 +27,12 @@ from typing import TYPE_CHECKING, Final
 from raven.fathom.base import Configuration, ConfigurationDefinition
 from raven.fathom.base import ConfigurationKey, ConfigurationSectionKey
 from raven.fathom.base import ConfigurationLoader
-from raven.fathom.base import File, FileSize
+from raven.fathom.base import File, FileSize, FileAccess, FilePermission
 from raven.fathom.base import SystemEnvironment
 from raven.fathom.base import ApplicationContext, ApplicationMode
 from raven.fathom.base.context import APPLICATION_PROJECT_ID
 from raven.fathom.base.decorators import singleton
+from raven.fathom.base.file import FileIOException
 from raven.fathom.client.logging import Logger
 
 if TYPE_CHECKING:
@@ -405,6 +406,7 @@ class ConfigurationManager:
             default_config,
             config_file,
         )
+        self._set_user_config_file_permission(config_file)
         return config_file
 
     def has_project_config_file(self) -> bool:
@@ -585,6 +587,24 @@ class ConfigurationManager:
                     home_dir = env.get_current_working_directory()
 
         return File(home_dir) / File(".config") / File(APPLICATION_PROJECT_ID)
+
+    def _set_user_config_file_permission(self, config_file):
+        try:
+            config_file.set_permission(
+                FilePermission.of(
+                    owner=FileAccess.of(readable=True, writable=True),
+                    group=FileAccess.no_access(),
+                    other=FileAccess.no_access(),
+                )
+            )
+        except FileIOException as ex:
+            LOG.w(
+                "Could not set permission "
+                "for created user configuration file '%s'",
+                config_file
+            )
+            LOG.v("Exception: %s", ex)
+            LOG.w("You may need to check it manually")
 
     def _load_project_config(self):
         config_file = self.find_project_config_file()

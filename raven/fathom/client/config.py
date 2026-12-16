@@ -28,11 +28,11 @@ from raven.fathom.base import Configuration, ConfigurationDefinition
 from raven.fathom.base import ConfigurationKey, ConfigurationSectionKey
 from raven.fathom.base import ConfigurationLoader
 from raven.fathom.base import File, FileSize, FileAccess, FilePermission
+from raven.fathom.base import FileIOException
 from raven.fathom.base import SystemEnvironment
 from raven.fathom.base import ApplicationContext, ApplicationMode
 from raven.fathom.base.context import APPLICATION_PROJECT_ID
 from raven.fathom.base.decorators import singleton
-from raven.fathom.base.file import FileIOException
 from raven.fathom.client.logging import Logger
 
 if TYPE_CHECKING:

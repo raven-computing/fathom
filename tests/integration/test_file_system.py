@@ -2919,7 +2919,7 @@ class TestFileSystem(FileSystemIntegrationTestCase):
         fname = f"test-link -> {self.testdir}{PATH_SEP}test-file"
         perms = "rw-rw-rw-" if IS_OS_WINDOWS else "rwxrwxrwx"
         mt_link = datetime.datetime.fromtimestamp(
-            os.stat(path_link).st_mtime, datetime.UTC
+            os.lstat(path_link).st_mtime, datetime.UTC
         ).replace(tzinfo=None).isoformat(timespec="seconds")
         expected_info = f"l{perms} {owner} {group} 4.32MB {mt_link} {fname}"
         actual_info = file.info()
@@ -2928,6 +2928,10 @@ class TestFileSystem(FileSystemIntegrationTestCase):
         File(path_link).create_symbolic_link("test-file")
         fname = "test-link -> test-file"
         perms = "rw-rw-rw-" if IS_OS_WINDOWS else "rwxrwxrwx"
+        # Reread timestamp to be more precise
+        mt_link = datetime.datetime.fromtimestamp(
+            os.lstat(path_link).st_mtime, datetime.UTC
+        ).replace(tzinfo=None).isoformat(timespec="seconds")
         expected_info = f"l{perms} {owner} {group} 4.32MB {mt_link} {fname}"
         actual_info = file.info()
         self.assertEqual(expected_info, actual_info)

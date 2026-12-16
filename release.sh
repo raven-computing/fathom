@@ -110,6 +110,7 @@ fi
 readonly FILE_VERSION="VERSION";
 readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
 readonly FILE_FATHOM_CONFIG="docs/fathom.cfg";
+readonly FILE_SYSTEMD_SERVICE="pkg/deb/fathom-server.service";
 readonly STAGING_BRANCH="staging";
 readonly SRC_REPO_URL="https://github.com/raven-computing/fathom";
 
@@ -174,6 +175,7 @@ function write_version() {
   local extra="$1";
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
   sed -i "s/^version=.*/version=${NEW_VERSION}/" "$FILE_FATHOM_CONFIG";
+  sed -i "s/${VERSION//./\\.}/${NEW_VERSION}/" "$FILE_SYSTEMD_SERVICE";
 
   if [[ "$extra" == "$FILE_DEBIAN_CHANGELOG" ]]; then
     local debian_version="${NEW_VERSION/-dev/~dev}";
@@ -210,7 +212,7 @@ function write_version() {
 }
 
 function commit_version_change() {
-  git add "$FILE_VERSION" "$FILE_DEBIAN_CHANGELOG" "$FILE_FATHOM_CONFIG";
+  git add "$FILE_VERSION" "$FILE_DEBIAN_CHANGELOG" "$FILE_FATHOM_CONFIG" "$FILE_SYSTEMD_SERVICE";
   if ! git commit -m "$1" --no-signoff; then
     logE "Failed to commit changes";
     exit 1;

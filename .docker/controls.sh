@@ -17,7 +17,7 @@ PROJECT_CONTAINER_BUILD_DOCKERFILE="Dockerfile-devel";
 # The name given to the image and container
 PROJECT_CONTAINER_BUILD_NAME="fathom-devel";
 # The version tag given to the image and container
-PROJECT_CONTAINER_BUILD_VERSION="0.1";
+PROJECT_CONTAINER_BUILD_VERSION="0.2";
 # The project name inside the container
 PROJECT_CONTAINER_PROJECT_NAME="fathom";
 

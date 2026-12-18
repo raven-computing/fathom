@@ -7,7 +7,7 @@ unset PYTHONHOME PYTHONPATH;
 RUNTIME="/usr/lib/fathom-server/current/bin/fathom-server";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";
 STATE_ROOT="/var/lib/fathom-server";
-CMD="$0";
+CMD="fathom-server";
 
 A_FATHOM_HOME="${STATE_ROOT}";
 export A_FATHOM_HOME;

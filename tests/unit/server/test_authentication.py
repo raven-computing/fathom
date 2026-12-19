@@ -101,6 +101,75 @@ class TestUserAuthentication(TestCase):
         self.assertIsInstance(auth.user, User)
         self.assertIs(auth.user, self.user_stored)
 
+    def test_pending_signup_states_can_authenticate(self):
+        for state in (UserState.ONBOARDING, UserState.RESET):
+            with self.subTest(state=state):
+                user = User(
+                    identifier=self.user_signup.identifier,
+                    name=self.user_signup.name,
+                    password=self.known_user_password_hash,
+                    role=UserRole.USER,
+                    state=state,
+                )
+                self.dao.users().find_by_identifier.return_value = user
+
+                auth = self.authenticator.authenticate_signup_request(
+                    ClientAuthentication(
+                        str(self.user_signup.identifier),
+                        str(self.user_signup.password)
+                    )
+                )
+
+                self.assertTrue(auth.is_authenticated())
+                self.assertIs(auth.user, user)
+
+    def test_pending_signup_rejects_system_user(self):
+        user = User(
+            identifier=SYSTEM_USER_IDENTIFIER,
+            name=SYSTEM_USER_NAME,
+            password=self.known_user_password_hash,
+            role=UserRole.SYSTEM,
+            state=UserState.RESET,
+        )
+        self.dao.users().find_by_identifier.return_value = user
+
+        auth = self.authenticator.authenticate_signup_request(
+            ClientAuthentication(
+                SYSTEM_USER_IDENTIFIER,
+                str(self.user_signup.password)
+            )
+        )
+
+        self.assertFalse(auth.is_authenticated())
+        self.assertIs(auth.user, user)
+
+    def test_pending_signup_requires_password_and_eligible_state(self):
+        cases = (
+            (UserState.ONBOARDING, None),
+            (UserState.ONBOARDING, ""),
+            (UserState.ACTIVE, self.known_user_password_hash),
+            (UserState.INACTIVE, self.known_user_password_hash),
+        )
+        for state, password in cases:
+            with self.subTest(state=state, password=password):
+                user = User(
+                    identifier=self.user_signup.identifier,
+                    name=self.user_signup.name,
+                    password=password,
+                    role=UserRole.USER,
+                    state=state,
+                )
+                self.dao.users().find_by_identifier.return_value = user
+
+                auth = self.authenticator.authenticate_signup_request(
+                    ClientAuthentication(
+                        str(self.user_signup.identifier),
+                        str(self.user_signup.password)
+                    )
+                )
+
+                self.assertFalse(auth.is_authenticated())
+
     def test_wrong_username_in_client_request_denies_user_authentication(self):
         self.user_stored.identifier = "an-unknown-user"
         self.dao.users().find_by_identifier.return_value = None

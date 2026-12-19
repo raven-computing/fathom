@@ -85,7 +85,7 @@ class SignupController(Controller):
             self.set_response_status(http_status)
             return response_object
         except HTTPDecodeException as ex:
-            LOG.e(ex)
+            LOG.i("Malformed sign-up request received: %s", str(ex))
             self.set_response_status(StatusHTTP.BAD_REQUEST)
             return {
                 "status": "Error",

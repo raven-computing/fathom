@@ -16,6 +16,15 @@ WORKDIR "$DWORKDIR"
 # The build dependencies must be part of the image
 COPY requirements.txt "$DWORKDIR"
 
+# Debian packaging dependencies
+RUN apt-get update \
+ && apt-get install --yes --no-install-recommends \
+      build-essential \
+      dpkg-dev \
+      debhelper \
+      lintian \
+ && rm -rf /var/lib/apt/lists/*
+
 # Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 

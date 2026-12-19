@@ -15,7 +15,7 @@ install into or modify the host system Python environment.
 
 ### Initial setup
 
-Install the provided package with:
+Download a Debian-package for the Fathom server from the [Release Page](https://github.com/raven-computing/fathom/releases) and install it with:
 
 ```shell
 sudo apt install fathom-server_<version>_<arch>.deb

@@ -51,7 +51,7 @@ plugins:
     enable_inventory: true
     handlers:
       python:
-        paths: [../src/client]
+        paths: [..]
         options:
           docstring_style: google
           show_source: false

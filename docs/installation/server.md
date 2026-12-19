@@ -54,7 +54,7 @@ sudo systemctl status fathom-server.service
 
 The package creates a non-login `fathom` service account.
 
-### Using a Reverse Proxy
+### Serving Deployed Documentation with a Web Server
 
 The service unit runs as the `fathom` account with a restricted filesystem.
 If `deployment.site.directory` is changed to a path outside
@@ -70,7 +70,7 @@ sudo install -d -o fathom -g fathom -m 0755 /srv/docs
 ```
 
 The server retains write access through its ownership of the directory, while
-the reverse proxy only needs read and directory-traversal access. Deployed
+the web server only needs read and directory-traversal access. Deployed
 directories and files are set to `0755` and `0644`, respectively.
 
 Set the absolute path in `/etc/fathom-server/fathom.cfg`:
@@ -127,3 +127,70 @@ and provide the `fathom-server` command.
 In a manual installation, you will need to manage the service, environment and
 server working directory yourself.
 
+## Using a Reverse Proxy
+
+When exposing the Fathom server to the public web, we recommend to run a reverse proxy
+in front of it and make the Fathom server listen only on the loopback
+interface. This documentation assumes you are using Apache2 as the reverse proxy.
+
+First, we recommend that you restrict the server to listen only on the loopback interface.
+In `/etc/fathom-server/fathom.cfg`, or the equivalent configuration file for a
+manual installation, use:
+
+```ini
+[Server]
+address.listen=127.0.0.1
+port.listen=8080
+```
+
+Restart the Fathom service after changing its configuration.
+
+Enable the Apache proxy modules:
+
+```shell
+sudo a2enmod proxy proxy_http
+```
+
+Add the following directives to the Apache2 virtual host that serves your public site:
+
+```apache
+ProxyRequests Off
+ProxyPreserveHost On
+
+ProxyPass        "/fathom/somesecretpath/" "http://127.0.0.1:8080/" retry=0
+ProxyPassReverse "/fathom/somesecretpath/" "http://127.0.0.1:8080/"
+```
+
+`ProxyRequests Off` prevents Apache from operating as an open forward proxy,
+while `ProxyPreserveHost On` forwards the original host header to Fathom. Keep
+the trailing slashes in both `ProxyPass` arguments. They ensure that the public
+path prefix is removed when a request is forwarded to the backend.
+
+Replace `somesecretpath` with a long, randomly generated, unguessable path
+known only to administrators and Fathom clients. Configure clients with the
+complete public prefix:
+
+```ini
+[Server-1]
+name=Production
+domain=fathom.example.com
+port=443
+location=/fathom/somesecretpath
+transport.secure=true
+```
+
+The configured `location` must match the proxy path.
+
+After saving the virtual host configuration, validate and reload Apache:
+
+```shell
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Using a secret path does not replace authentication or TLS. It merely adds an additional
+layer of protection by reducing the public attack surface because a client cannot reach
+the Fathom server unless it knows the exact path, and an attacker must first discover
+that path before attempting an attack against Fathom. Use HTTPS for the public Apache
+virtual host and keep the loopback-only listener inaccessible from other network
+interfaces.

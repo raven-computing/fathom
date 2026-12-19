@@ -1,5 +1,5 @@
 [Unit]
-Description=Fathom Documentation Deployment Server
+Description=Fathom Documentation Deployment Server (Beta)
 Documentation=https://docs.raven-computing.com/fathom/0.7.0-beta1
 Wants=network-online.target
 After=network-online.target

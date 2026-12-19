@@ -18,7 +18,7 @@ nav:
   - API Reference: api.md
 
 repo_url: https://github.com/raven-computing/fathom
-repo_name: raven-computing/fathom
+repo_name: Source Code
 
 theme:
   name: material

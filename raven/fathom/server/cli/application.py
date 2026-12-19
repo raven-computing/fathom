@@ -23,7 +23,7 @@ from raven.fathom.server.core.logging import setup_server_logging
 from raven.fathom.server.core.logging import shutdown_loggers
 from raven.fathom.server.core.context import determine_server_application_mode
 from raven.fathom.server.core.context import determine_server_working_directory
-from raven.fathom.server.cli.arguments import parse_args
+from raven.fathom.server.cli.arguments import AppArgs, parse_args
 from raven.fathom.server.cli.utils import show_version
 from raven.fathom.server.cli.status import ExitStatus
 from raven.fathom.server.core.run import run_server_command
@@ -33,6 +33,23 @@ def _check_version_option(args) -> ExitStatus | None:
     if args.version:
         ok = show_version(args.version_short)
         return ExitStatus.SUCCESS if ok else ExitStatus.INTERNAL_ERROR
+
+    return None
+
+
+def _check_config_file_option(args: AppArgs) -> ExitStatus | None:
+    if args.config_file:
+        config_file = File(args.config_file)
+        if not config_file.path.is_absolute():
+            log_stderr("Error: The configuration file path must be absolute.")
+            return ExitStatus.FAILURE
+
+        if not config_file.is_regular_file():
+            log_stderr(
+                f"Error: The configuration file '{config_file.path}' "
+                "does not exist or is not a regular file."
+            )
+            return ExitStatus.FAILURE
 
     return None
 
@@ -47,18 +64,9 @@ def main(argv: list[str] | None = None) -> ExitStatus:
         ExitStatus: The exit status of the program.
     """
     args = parse_args(sys.argv if argv is None else argv)
-    if args.config_file:
-        config_file = File(args.config_file)
-        if not config_file.path.is_absolute():
-            log_stderr("Error: The configuration file path must be absolute.")
-            return ExitStatus.FAILURE
 
-        if not config_file.is_regular_file():
-            log_stderr(
-                f"Error: The configuration file '{config_file.path}' "
-                "does not exist or is not a regular file."
-            )
-            return ExitStatus.FAILURE
+    if (status := _check_config_file_option(args)) is not None:
+        return status
 
     work_dir = None
     if args.working_directory:

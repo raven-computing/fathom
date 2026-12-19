@@ -15,7 +15,7 @@
 """Authentication facilities."""
 
 from threading import RLock
-from typing import Optional, Final
+from typing import Optional, Final, TypeGuard
 
 from raven.fathom.base import TypeCheck
 from raven.fathom.base import User as BaseUser, UserState
@@ -229,8 +229,7 @@ class UserAuthenticator:
 
         user = self._ds.users().find_by_identifier(authentication.username)
         is_authenticated = False
-        if self._pending_signup_user_record_has_password_set(user):
-            assert user is not None
+        if self._is_allowed_to_sign_up(user):
             user = self._validate_user_authentication_by(
                 user,
                 authentication.password
@@ -267,8 +266,7 @@ class UserAuthenticator:
         )
         is_authenticated = False
         rejection_reason = None
-        if self._active_non_system_user_record_has_password_set(user):
-            assert user is not None
+        if self._is_client_allowed_to_authenticate(user):
             user = self._validate_user_authentication_by(
                 user,
                 request.authentication.password
@@ -327,8 +325,7 @@ class UserAuthenticator:
         user = self._ds.users().find_by_identifier(username)
         is_authenticated = False
         rejection_reason = None
-        if self._active_user_record_has_password_set(user):
-            assert user is not None
+        if self._is_user_allowed_to_authenticate(user):
             user = self._validate_user_authentication_by(
                 user,
                 password
@@ -374,60 +371,33 @@ class UserAuthenticator:
 
         return None
 
-    def _active_user_record_has_password_set(
+    def _is_allowed_to_sign_up(
         self,
         user_record: Optional[User]
-    ) -> bool:
-        return (
-            user_record is not None
-            and user_record.password is not None
-            and str(user_record.password) != ""
-            and user_record.state == UserState.ACTIVE
+    ) -> TypeGuard[User]:
+        return UserAuthenticator._user_record_can_authenticate(
+            user_record,
+            allowed_states=(UserState.ONBOARDING, UserState.RESET),
+            excluded_roles=(UserRole.SYSTEM,)
         )
 
-    def _active_non_system_user_record_has_password_set(
+    def _is_client_allowed_to_authenticate(
         self,
         user_record: Optional[User]
-    ) -> bool:
-        return (
-            self._active_user_record_has_password_set(user_record)
-            and user_record is not None
-            and user_record.role != UserRole.SYSTEM
+    ) -> TypeGuard[User]:
+        return UserAuthenticator._user_record_can_authenticate(
+            user_record,
+            allowed_states=(UserState.ACTIVE,),
+            excluded_roles=(UserRole.SYSTEM,)
         )
 
-    def _active_system_user_record_has_password_set(
+    def _is_user_allowed_to_authenticate(
         self,
         user_record: Optional[User]
-    ) -> bool:
-        return (
-            self._active_user_record_has_password_set(user_record)
-            and user_record is not None
-            and user_record.role == UserRole.SYSTEM
-        )
-
-    def _onboarding_user_record_has_password_set(
-        self,
-        user_record: Optional[User]
-    ) -> bool:
-        return (
-            user_record is not None
-            and user_record.password is not None
-            and str(user_record.password) != ""
-            and user_record.state == UserState.ONBOARDING
-        )
-
-    def _pending_signup_user_record_has_password_set(
-        self,
-        user_record: Optional[User]
-    ) -> bool:
-        """Returns `True` for users in ONBOARDING or RESET state
-        that have a stored credential (shared-secret hash) set.
-        """
-        return (
-            user_record is not None
-            and user_record.password is not None
-            and str(user_record.password) != ""
-            and user_record.state in (UserState.ONBOARDING, UserState.RESET)
+    ) -> TypeGuard[User]:
+        return UserAuthenticator._user_record_can_authenticate(
+            user_record,
+            allowed_states=(UserState.ACTIVE,)
         )
 
     def _store_hashed_password_for(self, user: User):
@@ -467,3 +437,18 @@ class UserAuthenticator:
                     _DUMMY_HASH_STATE.value = dummy_hash
 
         _ = PasswordValidation.validate_equality(password, dummy_hash)
+
+    @staticmethod
+    def _user_record_can_authenticate(
+        user_record: Optional[User],
+        *,
+        allowed_states: tuple[UserState, ...],
+        excluded_roles: tuple[UserRole, ...] = ()
+    ) -> TypeGuard[User]:
+        return (
+            user_record is not None
+            and user_record.password is not None
+            and str(user_record.password) != ""
+            and user_record.state in allowed_states
+            and user_record.role not in excluded_roles
+        )

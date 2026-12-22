@@ -90,7 +90,7 @@ class DeploymentTransactionHandler(ActionHandler):
                 intent.project
             )
             LOG.e(ex)
-            self._respond_failed_deployment(response, ex)
+            self._respond_erroneous_deployment(response, ex)
 
         return False
 
@@ -123,7 +123,7 @@ class DeploymentTransactionHandler(ActionHandler):
             message="Deployment has failed",
         )
 
-    def _respond_failed_deployment(self, response, ex):
+    def _respond_erroneous_deployment(self, response, ex):
         raise ProcessingException(
             "An error has occurred while deploying package"
         )

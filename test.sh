@@ -227,24 +227,6 @@ if [[ $ARG_ALL == true ]]; then
   ARG_FUNCTIONALITY=true;
 fi
 
-if [[ $ARG_INTERACTIVE == true ]]; then
-  if [[ "$app_prog" == "setup" ]]; then
-    setup_dev_env;
-    exit $?;
-  fi
-  if [[ "$app_prog" == "fathom" ]]; then
-    app_prog="client";
-  fi
-  if [[ "$app_prog" == "fathom-server" ]]; then
-    app_prog="server";
-  fi
-  if [[ "$app_prog" != "client" && "$app_prog" != "server" ]]; then
-    logE "Invalid first option argument to --interactive option.";
-    logE "Must either be 'client' ('fathom'), 'server' ('fathom-server') or 'setup'";
-    exit 1;
-  fi
-fi
-
 if [[ $ARG_ISOLATED == true ]]; then
   source ".docker/controls.sh";
   project_run_isolated_tests "${ARGS_ISOLATED[@]}";
@@ -267,6 +249,21 @@ if [[ $ARG_INTERACTIVE == true && $ARG_COVERAGE == true ]]; then
 fi
 
 if [[ $ARG_INTERACTIVE == true ]]; then
+  if [[ "$app_prog" == "setup" ]]; then
+    setup_dev_env;
+    exit $?;
+  fi
+  if [[ "$app_prog" == "fathom" ]]; then
+    app_prog="client";
+  fi
+  if [[ "$app_prog" == "fathom-server" ]]; then
+    app_prog="server";
+  fi
+  if [[ "$app_prog" != "client" && "$app_prog" != "server" ]]; then
+    logE "Invalid first option argument to --interactive option.";
+    logE "Must either be 'client' ('fathom'), 'server' ('fathom-server') or 'setup'";
+    exit 1;
+  fi
   python -m raven.fathom.${app_prog} "${app_args[@]}";
   exit $?;
 fi

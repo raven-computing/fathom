@@ -184,6 +184,12 @@ class TestDeploymentTransactionHandler(TestCase):
             "An error has occurred while deploying package",
             str(raised.exception)
         )
+        checked_authorization = (
+            self.mock_authorizer_grant.check_authorization.return_value
+        )
+        self.mock_authorizer_grant.revoke_authorization.assert_called_once_with(
+            checked_authorization
+        )
         self.mock_authorizer_grant.clear_authorization.assert_not_called()
 
 

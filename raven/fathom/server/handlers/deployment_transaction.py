@@ -90,6 +90,7 @@ class DeploymentTransactionHandler(ActionHandler):
                 intent.project
             )
             LOG.e(ex)
+            self._authorizer.revoke_authorization(authorization)
             self._respond_erroneous_deployment(response, ex)
 
         return False

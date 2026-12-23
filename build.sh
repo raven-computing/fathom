@@ -155,6 +155,7 @@ if [[ $ARG_CLEAN == true ]]; then
       rm -r "$egg_info_dir";
     fi
   done
+  find "${_PROJECT_SRC_PACKAGE_MAIN}" -path "*/__pycache__/*" -type f -delete;
   logI "Removed build data";
   exit 0;
 fi

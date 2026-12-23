@@ -1,2 +1,2 @@
-#### 0.7.0-beta0
+#### 0.7.0-beta1
 * Beta release.

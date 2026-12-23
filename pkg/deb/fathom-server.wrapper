@@ -3,6 +3,7 @@
 set -eu;
 
 unset PYTHONHOME PYTHONPATH;
+export PYTHONOPTIMIZE=2;
 
 RUNTIME="/usr/lib/fathom-server/current/bin/fathom-server";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";

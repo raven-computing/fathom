@@ -172,44 +172,55 @@ function update_beta_version() {
   NEW_VERSION="${VERSION_BASE}-beta$((beta_number + 1))";
 }
 
+function write_debian_changelog() {
+  local changelog_state="$1";
+  local changelog_content="";
+  if [[ "$changelog_state" == "development" ]]; then
+    changelog_content="  * This is a development version.";
+  elif [[ "$changelog_state" == "release" ]]; then
+    if [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
+      changelog_content="  * This is a pre-release version.";
+    else
+      changelog_content="  * This is a release version.";
+    fi
+  else
+    logE "Unknown Debian changelog state '${changelog_state}'";
+    exit 1;
+  fi
+
+  local debian_version="${NEW_VERSION/-dev/~dev}";
+  debian_version="${debian_version/-alpha/~alpha}";
+  debian_version="${debian_version/-beta/~beta}";
+  local current_debian_version="";
+  if [ -r "$FILE_DEBIAN_CHANGELOG" ]; then
+    current_debian_version=$(dpkg-parsechangelog \
+      --file "$FILE_DEBIAN_CHANGELOG" \
+      -S Version 2>/dev/null);
+  fi
+  local changelog_date;
+  changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
+  local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
+  {
+    printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
+    printf '%s\n\n' "$changelog_content";
+    printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
+    if [ "$current_debian_version" == "$debian_version" ]; then
+      # Skip the replaced top entry and preserve the remaining changelog history.
+      awk 'NR > 1 && /^fathom-server \([^)]*\) / { keep = 1; } keep { print; }' \
+        "$FILE_DEBIAN_CHANGELOG";
+    else
+      cat "$FILE_DEBIAN_CHANGELOG";
+    fi
+  } > "$changelog_tmp";
+  mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
+}
+
 function write_version() {
-  local extra="$1";
+  local changelog_state="$1";
   echo -n "$NEW_VERSION" > "$FILE_VERSION";
   sed -i "s/^version=.*/version=${NEW_VERSION}/" "$FILE_FATHOM_CONFIG";
   sed -i "s/${VERSION//./\\.}/${NEW_VERSION}/" "$FILE_SYSTEMD_SERVICE";
-
-  if [[ "$extra" == "$FILE_DEBIAN_CHANGELOG" ]]; then
-    local debian_version="${NEW_VERSION/-dev/~dev}";
-    debian_version="${debian_version/-alpha/~alpha}";
-    debian_version="${debian_version/-beta/~beta}";
-    local current_debian_version="";
-    if [ -r "$FILE_DEBIAN_CHANGELOG" ]; then
-      current_debian_version=$(dpkg-parsechangelog \
-        --file "$FILE_DEBIAN_CHANGELOG" \
-        -S Version 2>/dev/null);
-    fi
-    if [ "$current_debian_version" != "$debian_version" ]; then
-      local changelog_content;
-      if [[ "$NEW_VERSION" == *-dev ]]; then
-        changelog_content="  * This is a development version.";
-      elif [[ "$NEW_VERSION" =~ -(alpha|beta)[0-9]*$ ]]; then
-        changelog_content="  * This is a pre-release version.";
-      else
-        changelog_content="  * This is a release version.";
-      fi
-      local changelog_date;
-      changelog_date=$(LC_ALL=C date -u "+%a, %d %b %Y 00:00:00 +0000");
-
-      local changelog_tmp="${FILE_DEBIAN_CHANGELOG}.tmp";
-      {
-        printf 'fathom-server (%s) unstable; urgency=medium\n\n' "$debian_version";
-        printf '%s\n\n' "$changelog_content";
-        printf ' -- Raven Computing <info@raven-computing.com>  %s\n\n' "$changelog_date";
-        cat "$FILE_DEBIAN_CHANGELOG";
-      } > "$changelog_tmp";
-      mv "$changelog_tmp" "$FILE_DEBIAN_CHANGELOG";
-    fi
-  fi
+  write_debian_changelog "$changelog_state";
 }
 
 function commit_version_change() {
@@ -277,7 +288,7 @@ function commit_release_candidate() {
   else
     logI "Keeping beta release version ${NEW_VERSION}";
   fi
-  write_version "$FILE_DEBIAN_CHANGELOG";
+  write_version "release";
   commit_version_change "Release v${NEW_VERSION}";
   logI "Pushing staging branch";
   if ! git push --set-upstream origin "$STAGING_BRANCH"; then
@@ -349,7 +360,7 @@ function commit_release() {
   else
     update_version "2" "-dev";
   fi
-  write_version;
+  write_version "development";
   commit_version_change "Bump version to ${NEW_VERSION}";
 
   logI "Pushing release";
@@ -456,7 +467,7 @@ function bump_version() {
   read_version;
   update_version "$version_ident_index" "$VERSION_EXTENSION";
   logI "Bumping current version ${VERSION}";
-  write_version;
+  write_version "development";
   logI "The new version is ${NEW_VERSION}";
   commit_version_change "Bump version to ${NEW_VERSION}";
 }

@@ -108,6 +108,7 @@ if [ -n "$git_current_status" ]; then
 fi
 
 readonly FILE_VERSION="VERSION";
+readonly FILE_CHANGELOG="CHANGELOG.md";
 readonly FILE_DEBIAN_CHANGELOG="pkg/deb/changelog";
 readonly FILE_FATHOM_CONFIG="docs/fathom.cfg";
 readonly FILE_SYSTEMD_SERVICE="pkg/deb/fathom-server.service";
@@ -230,7 +231,29 @@ function commit_release_candidate() {
     logW "Version ${VERSION} is neither a development version nor a beta version. Abort.";
     exit 1;
   fi
-
+  if [ -r "$FILE_CHANGELOG" ]; then
+    local changelog_top=$(head -n 1 "$FILE_CHANGELOG");
+    if [[ "$changelog_top" != "#### ${NEW_VERSION}" ]]; then
+      echo "Warning: No log entry found for the new version at the top of the changelog.";
+      echo "Missing entry for version $NEW_VERSION";
+      echo "Please check file '${FILE_CHANGELOG}'";
+      exit 1;
+    fi
+  fi
+  if [ -r "$FILE_RELEASE_NOTES" ]; then
+    local release_notes_top=$(head -n 1 "$FILE_RELEASE_NOTES");
+    if [[ "$release_notes_top" != "#### Release notes:" ]]; then
+      echo "Malformed release notes file.";
+      echo "Please check file '${FILE_RELEASE_NOTES}'";
+      exit 1;
+    fi
+    local release_notes_bottom=$(tail -n 1 "$FILE_RELEASE_NOTES");
+    if [[ "$release_notes_bottom" != *"/blob/v${NEW_VERSION}/CHANGELOG.md)." ]]; then
+      echo "Release notes file is referring to wrong version.";
+      echo "Please check file '${FILE_RELEASE_NOTES}'";
+      exit 1;
+    fi
+  fi
   logI "You are about to create a release candidate for version ${NEW_VERSION}";
   logI "Do you want to continue? (y/N)";
   if ! prompt_confirmation; then

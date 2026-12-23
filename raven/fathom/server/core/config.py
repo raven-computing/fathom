@@ -119,6 +119,15 @@ class ServerConfigurationSection(ConfigurationSectionKey):
         description="Whether to enable GZIP compression of response bodies."
     )
 
+    REVERSE_PROXY_ENABLED = ConfigurationKey[bool](
+        "reverse_proxy.enabled", bool, default=False,
+        description=(
+            "Whether to trust reverse proxy forwarding headers. Enable this "
+            "only when the server is reachable exclusively through a trusted "
+            "reverse proxy."
+        )
+    )
+
     MAX_REQUEST_HEADER_SIZE = ConfigurationKey[FileSize](
         "request_header.size.max", FileSize,
         default=FileSize(2, FileSizeUnit.MEGABYTE),

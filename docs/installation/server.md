@@ -141,7 +141,14 @@ manual installation, use:
 [Server]
 address.listen=127.0.0.1
 port.listen=8080
+reverse_proxy.enabled=true
 ```
+
+The `reverse_proxy.enabled` setting makes Fathom trust the
+`X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto` headers provided
+by the proxy. It is disabled by default. Enable it only when the Fathom server
+cannot be reached directly by untrusted clients, as otherwise a client could
+forge its logged address with a request header.
 
 Restart the Fathom service after changing its configuration.
 
@@ -165,6 +172,10 @@ ProxyPassReverse "/fathom/somesecretpath/" "http://127.0.0.1:8080/"
 while `ProxyPreserveHost On` forwards the original host header to Fathom. Keep
 the trailing slashes in both `ProxyPass` arguments. They ensure that the public
 path prefix is removed when a request is forwarded to the backend.
+
+Apache's `mod_proxy` automatically supplies `X-Forwarded-For`. The access log
+written by Fathom will then contain the original client address. If a different
+reverse proxy is used, configure it to set the `X-Forwarded-For` header.
 
 Replace `somesecretpath` with a long, randomly generated, unguessable path
 known only to administrators and Fathom clients. Configure clients with the

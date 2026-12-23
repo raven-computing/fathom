@@ -134,6 +134,9 @@ class ServerHTTP:
         gzip_compression_enabled = self._config_of(
             ServerConfiguration.SERVER.ENABLE_GZIP_COMPRESSION
         )
+        reverse_proxy_enabled = self._config_of(
+            ServerConfiguration.SERVER.REVERSE_PROXY_ENABLED
+        )
         max_header_size = self._config_of(
             ServerConfiguration.SERVER.MAX_REQUEST_HEADER_SIZE
         )
@@ -148,7 +151,7 @@ class ServerHTTP:
             "server.thread_pool": thread_pool_size,
             "server.max_request_header_size": max_header_size.in_bytes(),
             "server.max_request_body_size": max_body_size.in_bytes(),
-            "tools.proxy.on": False,
+            "tools.proxy.on": reverse_proxy_enabled,
             "tools.sessions.on": False,
             "tools.gzip.on": gzip_compression_enabled,
             "tools.log_headers.on": in_dev_mode,

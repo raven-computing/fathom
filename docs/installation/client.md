@@ -18,6 +18,14 @@ Add the client library to your project dependencies:
 raven-fathom-client
 ```
 
+In your Python code, you can then access the API by importing symbols from the `raven.fathom.client` package:
+
+```python
+from raven.fathom.client import *
+```
+
+See the [API Reference](../api.md) for more information.
+
 ## User-Wide Installation
 
 Since the Fathom client has no third-party dependencies, you may also safely install it directly via *pip* into your system user's global site-packages:

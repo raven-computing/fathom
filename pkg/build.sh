@@ -56,7 +56,7 @@ expected_debian_version="${project_version/-dev/~dev}";
 expected_debian_version="${expected_debian_version/-alpha/~alpha}";
 expected_debian_version="${expected_debian_version/-beta/~beta}";
 if [ "${debian_version}" != "${expected_debian_version}" ]; then
-  logE "pkg/deb/changelog version '${debian_version}' does not match " \
+  logE "pkg/deb/changelog version '${debian_version}' does not match" \
        "expected Debian version '${expected_debian_version}'.";
 
   exit 1;

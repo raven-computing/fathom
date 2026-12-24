@@ -60,11 +60,12 @@ class ConnectionHTTPImpl(ConnectionHTTP):
             method=request.method,
         )
         timeout_seconds = request.timeout / 1_000
-        opener = (
-            urllib.request.build_opener()
-            if request.follow_redirects
-            else urllib.request.build_opener(_NoRedirectHTTPHandler())
-        )
+        handlers = []
+        if not request.use_proxy:
+            handlers.append(urllib.request.ProxyHandler({}))
+        if not request.follow_redirects:
+            handlers.append(_NoRedirectHTTPHandler())
+        opener = urllib.request.build_opener(*handlers)
         with opener.open(req, timeout=timeout_seconds) as response:
             return self._create_response_obj_from(response)
 

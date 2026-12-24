@@ -453,6 +453,7 @@ class RequestHTTP:
         self._body = None
         self._timeout = RequestHTTP.DEFAULT_TIMEOUT
         self._follow_redirects = True
+        self._use_proxy = True
 
     @property
     def method(self) -> MethodHTTP:
@@ -490,6 +491,21 @@ class RequestHTTP:
     def follow_redirects(self, value: bool):
         TypeCheck.require_prop(value, bool, "follow_redirects")
         self._follow_redirects = value
+
+    @property
+    def use_proxy(self) -> bool:
+        """Whether environment-configured HTTP proxies may be used.
+
+        By default, requests may use proxy settings such as ``HTTP_PROXY``,
+        ``HTTPS_PROXY``, and ``ALL_PROXY``. Set this to ``False`` to connect
+        directly to the target server and ignore those environment settings.
+        """
+        return self._use_proxy
+
+    @use_proxy.setter
+    def use_proxy(self, value: bool):
+        TypeCheck.require_prop(value, bool, "use_proxy")
+        self._use_proxy = value
 
     def get_headers(self) -> dict[str, str]:
         """Gets the request HTTP headers.
@@ -583,6 +599,7 @@ class RequestHTTP:
             f"timeout={self._timeout}, "
             f"headers={self._headers!r}, "
             f"follow_redirects={self._follow_redirects!r}, "
+            f"use_proxy={self._use_proxy!r}, "
             f"body_size={body_size}, "
             f"body_preview={body_preview!r}{body_suffix}"
             ")"

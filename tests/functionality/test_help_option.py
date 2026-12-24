@@ -83,6 +83,8 @@ positional arguments:
     serve               Starts the server to serve incoming client requests. This is the default if
                         no command is explicitly specified.
 
+    check               Checks whether the local server is operational.
+
     setup               Perform initial setup work for the server application. This should be done
                         once after installation. This step is interactive.
 

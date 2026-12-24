@@ -44,6 +44,8 @@ class AppCommand(StrEnum):
 
     SERVE = "serve"
 
+    CHECK = "check"
+
     SETUP = "setup"
 
     RESET = "reset"
@@ -168,6 +170,10 @@ def parse_args(argv: list[str]) -> AppArgs:
         str(AppCommand.SERVE),
         help="Starts the server to serve incoming client requests. "
              "This is the default if no command is explicitly specified.",
+    )
+    subparsers.add_parser(
+        str(AppCommand.CHECK),
+        help="Checks whether the local server is operational.",
     )
     subparsers.add_parser(
         str(AppCommand.SETUP),

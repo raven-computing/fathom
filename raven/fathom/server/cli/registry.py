@@ -17,6 +17,7 @@
 from raven.fathom.server.cli.arguments import AppArgs
 from raven.fathom.server.cli.arguments import AppCommand
 from raven.fathom.server.cli.command import ServerCommand
+from raven.fathom.server.cli.check import CheckCommand
 from raven.fathom.server.cli.reset import ResetSharedSecretCommand
 from raven.fathom.server.cli.reset import ResetUserCommand
 from raven.fathom.server.cli.serve import ServeCommand
@@ -47,6 +48,9 @@ def create_command(args: AppArgs) -> ServerCommand:
 
     if args.command == AppCommand.SETUP:
         return SetupCommand(args)
+
+    if args.command == AppCommand.CHECK:
+        return CheckCommand(args)
 
     if args.command == AppCommand.RESET:
         if args.reset_subject == AppCommand.USER:

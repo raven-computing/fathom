@@ -24,8 +24,11 @@ from raven.fathom.server.core.logging import shutdown_loggers
 from raven.fathom.server.core.context import determine_server_application_mode
 from raven.fathom.server.core.context import determine_server_working_directory
 from raven.fathom.server.cli.arguments import AppArgs, parse_args
+from raven.fathom.server.cli.arguments import AppCommand
 from raven.fathom.server.cli.utils import show_version
 from raven.fathom.server.cli.status import ExitStatus
+from raven.fathom.server.cli.registry import create_command
+from raven.fathom.server.core.config import ConfigurationManager
 from raven.fathom.server.core.run import run_server_command
 
 
@@ -35,6 +38,15 @@ def _check_version_option(args) -> ExitStatus | None:
         return ExitStatus.SUCCESS if ok else ExitStatus.INTERNAL_ERROR
 
     return None
+
+
+def _check_server_option(args: AppArgs) -> ExitStatus | None:
+    if args.command != AppCommand.CHECK:
+        return None
+
+    ConfigurationManager().load_configs(args)
+    command = create_command(args)
+    return ExitStatus(command.execute())
 
 
 def _check_config_file_option(args: AppArgs) -> ExitStatus | None:
@@ -92,6 +104,9 @@ def main(argv: list[str] | None = None) -> ExitStatus:
     with app_ctx.initialize(app_mode, work_dir):
         try:
             if (status := _check_version_option(args)) is not None:
+                return status
+
+            if (status := _check_server_option(args)) is not None:
                 return status
 
             setup_server_logging(args)

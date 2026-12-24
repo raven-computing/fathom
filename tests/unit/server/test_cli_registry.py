@@ -19,6 +19,7 @@ from typing import cast
 from raven.fathom.server.cli import AppArgs
 from raven.fathom.server.cli import AppCommand
 from raven.fathom.server.cli import create_command
+from raven.fathom.server.cli.check import CheckCommand
 from raven.fathom.server.cli.reset import ResetSharedSecretCommand
 from raven.fathom.server.cli.reset import ResetUserCommand
 from raven.fathom.server.cli.serve import ServeCommand
@@ -41,6 +42,10 @@ class TestServerCommandRegistry(TestCase):
     def test_registry_works_for_setup_command(self):
         command = create_command(AppArgs(command=AppCommand.SETUP))
         self.assertIsInstance(command, SetupCommand)
+
+    def test_registry_works_for_check_command(self):
+        command = create_command(AppArgs(command=AppCommand.CHECK))
+        self.assertIsInstance(command, CheckCommand)
 
     def test_registry_works_for_reset_user_command(self):
         command = create_command(

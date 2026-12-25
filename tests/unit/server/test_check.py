@@ -109,6 +109,64 @@ class TestCheckCommand(TestCase):
         self.assertEqual(self.stdout.getvalue(), "OK\n")
         self.assertEqual(self.stderr.getvalue(), "")
 
+    def test_execute_warns_when_bound_to_non_loopback_address(self):
+        self.config[ServerConfiguration.SERVER.ADDRESS_LISTEN] = "192.168.1.100"
+
+        status = self._execute()
+
+        self.assertEqual(status, ExitStatus.NOT_LISTENING_ON_LOOPBACK)
+        self.assertIn("192.168.1.100", self.stderr.getvalue())
+        self.assertEqual(len(self.connection.sent_requests), 0)
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_execute_does_not_warn_for_wildcard_address(self):
+        for wildcard in ("0.0.0.0", "*", "::", "[::]"):
+            with self.subTest(address=wildcard):
+                self.stdout = StringIO()
+                self.stderr = StringIO()
+                self.config[ServerConfiguration.SERVER.ADDRESS_LISTEN] = (
+                    wildcard
+                )
+                self.connection.default_response = self._json_response(
+                    StatusHTTP.OK,
+                    {
+                        "status": "OK",
+                        "serverVersion": {
+                            "identifier": str(self.version),
+                        },
+                    },
+                )
+
+                status = self._execute()
+
+                self.assertEqual(status, ExitStatus.SUCCESS)
+                self.assertEqual(self.stderr.getvalue(), "")
+                self.assertEqual(self.stdout.getvalue(), "OK\n")
+
+    def test_execute_does_not_warn_for_loopback_address(self):
+        for loopback in ("127.0.0.1", "::1", "[::1]", "localhost"):
+            with self.subTest(address=loopback):
+                self.stdout = StringIO()
+                self.stderr = StringIO()
+                self.config[ServerConfiguration.SERVER.ADDRESS_LISTEN] = (
+                    loopback
+                )
+                self.connection.default_response = self._json_response(
+                    StatusHTTP.OK,
+                    {
+                        "status": "OK",
+                        "serverVersion": {
+                            "identifier": str(self.version),
+                        },
+                    },
+                )
+
+                status = self._execute()
+
+                self.assertEqual(status, ExitStatus.SUCCESS)
+                self.assertEqual(self.stderr.getvalue(), "")
+                self.assertEqual(self.stdout.getvalue(), "OK\n")
+
     def test_execute_fails_when_server_version_does_not_match(self):
         self.connection.default_response = self._json_response(
             StatusHTTP.OK,

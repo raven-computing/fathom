@@ -7,25 +7,214 @@ unset PYTHONHOME PYTHONPATH PIP_PREFIX PIP_TARGET PIP_USER;
 PACKAGE_ROOT="/usr/lib/fathom-server";
 RELEASE_ROOT="${PACKAGE_ROOT}/v";
 STATE_ROOT="/var/lib/fathom-server";
+DATABASE_FILE="${STATE_ROOT}/ds/fathom.db";
+DATABASE_BACKUP_FILE="${STATE_ROOT}/ds/fathom.db.upgrade-backup";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";
 ENV_FILE="/etc/fathom-server/environment";
 CONSTRAINTS_FILE="/usr/share/fathom-server/python-dependencies.txt";
 WHEEL_DIR="/usr/share/fathom-server/wheels";
 RUNNING_MARKER="${STATE_ROOT}/.service-was-running";
+HEALTH_CHECK_TIMEOUT=30;
+HEALTH_CHECK_NOT_LISTENING_ON_LOOPBACK=6;
 
 cleanup_stage="";
+previous_target="";
+previous_version="";
+previous_invocation="";
+new_target="";
+new_version="";
+service_was_running=false;
+db_backup_created=false;
+current_switched=false;
+upgrade_committed=false;
+
+read_marker_value() {
+  sed -n "s/^${1}=//p" "${RUNNING_MARKER}" | sed -n '1p';
+}
+
+validate_previous_target() {
+  [ -d "${previous_target}" ] ||
+      fail "The previous runtime directory is missing: ${previous_target}";
+  case "${previous_target}" in
+    "${RELEASE_ROOT}"/*)
+    ;;
+    *)
+    fail "The previous runtime is outside ${RELEASE_ROOT}";
+    ;;
+  esac
+  [ -x "${previous_target}/bin/fathom-server" ] ||
+      fail "The previous runtime is incomplete: ${previous_target}";
+}
+
+switch_current_to() {
+  target="$1";
+  release_dir="$(basename "$RELEASE_ROOT")";
+  target_link="${release_dir}/$(basename "${target}")";
+  link_stage="${PACKAGE_ROOT}/.current.$$";
+  rm -f "${link_stage}";
+  ln -s "${target_link}" "${link_stage}";
+  mv -Tf "${link_stage}" "${PACKAGE_ROOT}/current";
+}
+
+stop_service_for_upgrade() {
+  old_pid="$(
+    systemctl show --property=MainPID --value fathom-server.service
+  )";
+  if ! deb-systemd-invoke stop fathom-server.service; then
+    fail "The running service could not be stopped";
+  fi
+  if systemctl is-active --quiet fathom-server.service ||
+     [ "$(systemctl show --property=MainPID --value fathom-server.service)" != "0" ] ||
+     (
+       [ "${old_pid}" -gt 0 ] 2>/dev/null &&
+       kill -0 "${old_pid}" 2>/dev/null
+     ); then
+    fail "The previous service process did not stop correctly";
+  fi
+}
+
+run_health_check() {
+  runtime="$1";
+  deadline=$(( $(date +%s) + HEALTH_CHECK_TIMEOUT ));
+  health_error="";
+
+  while true; do
+    if health_output="$(
+      A_FATHOM_HOME="${STATE_ROOT}" "${runtime}/bin/fathom-server" \
+          --config-file "${CONFIG_FILE}" \
+          check 2>&1
+    )"; then
+      return 0;
+    else
+      health_status=$?;
+      if [ "${health_status}" \
+           -eq "${HEALTH_CHECK_NOT_LISTENING_ON_LOOPBACK}" ]; then
+        [ -z "${health_output}" ] ||
+            printf '%s\n' "${health_output}" >&2;
+        return 0;
+      fi
+      health_error="${health_output}";
+    fi
+
+    [ "$(date +%s)" -ge "${deadline}" ] && break;
+    sleep 0.25;
+  done
+
+  [ -z "${health_error}" ] ||
+      printf '%s\n' "${health_error}" >&2;
+  return 1;
+}
+
+start_service() {
+  if ! deb-systemd-invoke start fathom-server.service; then
+    fail "The upgraded service did not start";
+  fi
+
+  new_pid="$(
+    systemctl show --property=MainPID --value fathom-server.service
+  )";
+  new_invocation="$(
+    systemctl show --property=InvocationID --value fathom-server.service
+  )";
+  if ! [ "${new_pid}" -gt 0 ] 2>/dev/null ||
+     ! systemctl is-active --quiet fathom-server.service; then
+    fail "The upgraded service has no active main process";
+  fi
+  if [ -n "${previous_invocation}" ] &&
+     [ "${new_invocation}" = "${previous_invocation}" ]; then
+    fail "The upgraded service did not create a new systemd invocation";
+  fi
+
+  run_health_check "${new_target}" ||
+      fail "The upgraded service did not pass its health check";
+}
+
+create_database_backup() {
+  [ "${service_was_running}" = "true" ] || return 0;
+
+  [ -f "${DATABASE_FILE}" ] ||
+      fail "The database file is missing: ${DATABASE_FILE}";
+
+  cp -a -- "${DATABASE_FILE}" "${DATABASE_BACKUP_FILE}" ||
+      fail "Failed to create database backup: ${DATABASE_BACKUP_FILE}";
+  db_backup_created=true;
+}
+
+restore_database_backup() {
+  [ "${db_backup_created}" = "true" ] || return 0;
+
+  [ -f "${DATABASE_BACKUP_FILE}" ] ||
+      fail "The database backup file is missing: ${DATABASE_BACKUP_FILE}";
+
+  cp -a -- "${DATABASE_BACKUP_FILE}" "${DATABASE_FILE}" ||
+      fail "Failed to restore database backup: ${DATABASE_BACKUP_FILE}";
+}
+
+remove_database_backup() {
+  [ -f "${DATABASE_BACKUP_FILE}" ] || return 0;
+  rm -f -- "${DATABASE_BACKUP_FILE}";
+}
+
+rollback_upgrade() {
+  [ "${service_was_running}" = "true" ] || return 0;
+
+  validate_previous_target || return 1;
+
+  if command -v deb-systemd-invoke >/dev/null 2>&1; then
+    if systemctl is-active --quiet fathom-server.service; then
+      deb-systemd-invoke stop fathom-server.service >/dev/null 2>&1 ||
+          return 1;
+    fi
+    if systemctl is-active --quiet fathom-server.service; then
+      return 1;
+    fi
+  fi
+
+  if [ "${current_switched}" = "true" ]; then
+    switch_current_to "${previous_target}" || return 1;
+    current_switched=false;
+  fi
+
+  restore_database_backup || return 1;
+
+  if ! deb-systemd-invoke start fathom-server.service; then
+    return 1;
+  fi
+
+  rollback_pid="$(
+    systemctl show --property=MainPID --value fathom-server.service
+  )";
+  if ! [ "${rollback_pid}" -gt 0 ] 2>/dev/null ||
+     ! systemctl is-active --quiet fathom-server.service; then
+    return 1;
+  fi
+
+  if [ -n "${new_target}" ] && [ -d "${new_target}" ]; then
+    rm -rf -- "${new_target}";
+  fi
+  remove_database_backup || return 1;
+  return 0;
+}
 
 cleanup() {
+  status="$?";
+  trap - EXIT HUP INT TERM;
+
   if [ -n "${cleanup_stage}" ] && [ -d "${cleanup_stage}" ]; then
     rm -rf -- "${cleanup_stage}";
   fi
-  if [ -f "${RUNNING_MARKER}" ] &&
-     [ -L "${PACKAGE_ROOT}/current" ] &&
-     command -v deb-systemd-invoke >/dev/null 2>&1; then
-    if deb-systemd-invoke start fathom-server.service; then
-      rm -f "${RUNNING_MARKER}";
+
+  if [ "${status}" -ne 0 ] &&
+     [ "${upgrade_committed}" = "false" ] &&
+     [ "${service_was_running}" = "true" ]; then
+    if ! rollback_upgrade; then
+      echo "fathom-server: Failed to restore the previous service runtime." >&2;
+    else
+      echo "fathom-server: The previous service runtime was restored." >&2;
     fi
   fi
+
+  exit "${status}";
 }
 
 trap cleanup EXIT;
@@ -47,6 +236,18 @@ fail() {
 
 case "${1:-}" in
   configure)
+  if [ -f "${RUNNING_MARKER}" ]; then
+    service_was_running=true;
+    [ "$(read_marker_value ACTIVE)" = "1" ] ||
+        fail "The service upgrade marker is invalid";
+    previous_target="$(read_marker_value PREVIOUS_TARGET)";
+    previous_version="$(read_marker_value PREVIOUS_VERSION)";
+    previous_invocation="$(read_marker_value INVOCATION_ID)";
+    validate_previous_target;
+    [ -n "${previous_version}" ] ||
+        fail "The previous service version was not recorded";
+  fi
+
   getent group fathom >/dev/null 2>&1 || addgroup --quiet --system fathom;
   getent passwd fathom >/dev/null 2>&1 \
       || adduser --quiet --system --ingroup fathom --home "${STATE_ROOT}" \
@@ -130,40 +331,49 @@ case "${1:-}" in
       --config-file "${CONFIG_FILE}" \
       -# >/dev/null \
       || fail "The newly installed Fathom entry point failed validation";
+  new_version="$(
+    A_FATHOM_HOME="${STATE_ROOT}" "${cleanup_stage}/bin/fathom-server" \
+      --config-file "${CONFIG_FILE}" \
+      -# 2>/dev/null
+  )";
+  [ -n "${new_version}" ] ||
+      fail "Cannot determine the new server version";
 
-  previous_target="";
   if [ -L "${PACKAGE_ROOT}/current" ]; then
-    previous_target="$(readlink -f "${PACKAGE_ROOT}/current")";
-    case "${previous_target}" in
-      "${PACKAGE_ROOT}"/*) ;;
-      *) fail "The existing current symlink points outside ${PACKAGE_ROOT}";
+    active_target="$(readlink -f "${PACKAGE_ROOT}/current")";
+    case "${active_target}" in
+      "${RELEASE_ROOT}"/*)
+      ;;
+      *)
+      fail "The existing current symlink points outside ${RELEASE_ROOT}";
+      ;;
     esac
+    if [ "${service_was_running}" = "false" ]; then
+      previous_target="${active_target}";
+    elif [ "${active_target}" != "${previous_target}" ]; then
+      fail "The active runtime changed during the upgrade";
+    fi
+  elif [ "${service_was_running}" = "true" ]; then
+    fail "The previous runtime symlink is missing";
   fi
+
+  if [ "${service_was_running}" = "true" ] &&
+     systemctl is-active --quiet fathom-server.service; then
+    stop_service_for_upgrade;
+  fi
+
+  create_database_backup;
+
   new_target="${cleanup_stage}";
-  release_dir="$(basename "$RELEASE_ROOT")";
-  new_target_base="$(basename "$new_target")";
-  new_link="${release_dir}/${new_target_base}";
-  link_stage="${PACKAGE_ROOT}/.current.$$";
-  rm -f "${link_stage}";
-  ln -s "${new_link}" "${link_stage}";
-  mv -Tf "${link_stage}" "${PACKAGE_ROOT}/current";
+  switch_current_to "${new_target}";
+  current_switched=true;
   cleanup_stage="";
 
-  if [ -f "${RUNNING_MARKER}" ]; then
-    rm -f "${RUNNING_MARKER}";
+  if [ "${service_was_running}" = "true" ]; then
     if [ -d /run/systemd/system ]; then
       systemctl daemon-reload;
     fi
-    if ! deb-systemd-invoke start fathom-server.service; then
-      if [ -n "${previous_target}" ]; then
-        rm -f "${PACKAGE_ROOT}/current";
-        previous_link="${previous_target#"${PACKAGE_ROOT}/"}";
-        ln -s "${previous_link}" "${PACKAGE_ROOT}/current";
-        deb-systemd-invoke start fathom-server.service || true;
-        rm -rf -- "${new_target}";
-      fi
-      fail "The upgraded service did not start. The previous release was restored";
-    fi
+    start_service;
   else
     echo "";
     echo "  o---------------------------------[ INFO ]---------------------------------o";
@@ -180,10 +390,18 @@ case "${1:-}" in
     echo "";
   fi
 
+  remove_database_backup ||
+      echo "fathom-server: Warning: failed to remove database backup file." >&2;
+
+  upgrade_committed=true;
+  rm -f -- "${RUNNING_MARKER}" ||
+      echo "fathom-server: Warning: failed to remove upgrade marker." >&2;
+
   for candidate in "${RELEASE_ROOT}"/*; do
     [ -d "${candidate}" ] || continue;
-    if [ "${candidate}" != "${new_target}" ] && [ "${candidate}" != "${previous_target}" ]; then
-      rm -rf -- "${candidate}";
+    if [ "${candidate}" != "${new_target}" ]; then
+      rm -rf -- "${candidate}" ||
+          echo "fathom-server: Warning: failed to remove old runtime ${candidate}." >&2;
     fi
   done
   ;;

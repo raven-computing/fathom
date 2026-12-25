@@ -40,7 +40,32 @@ for argument in "$@"; do
   esac
 done
 
-if [ "${help_or_version}" != "true" ]; then
+# Detect 'check' only as the first positional command. Scan past leading
+# options, skipping the value token for --port.
+local_check=false;
+_skip_next=false;
+for argument in "$@"; do
+  if "${_skip_next}"; then
+    _skip_next=false;
+    continue;
+  fi
+  case "${argument}" in
+    --port)
+      _skip_next=true;
+      ;;
+    --port=*)
+      ;;
+    --*)
+      ;;
+    *)
+      [ "${argument}" = "check" ] && local_check=true;
+      break;
+      ;;
+  esac
+done
+unset _skip_next;
+
+if [ "${help_or_version}" != "true" ] && [ "${local_check}" != "true" ]; then
   current_uid="$(id -u 2>/dev/null || true)";
   current_user="$(id -un 2>/dev/null || true)";
   if [ "${current_uid}" != "0" ] && [ "${current_user}" != "fathom" ]; then

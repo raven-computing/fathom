@@ -30,6 +30,8 @@ class ExitStatus(enum.IntEnum):
 
     CANNOT_BIND_TO_PORT = 5
 
+    NOT_LISTENING_ON_LOOPBACK = 6
+
     INTERNAL_ERROR = 3
 
     CANCELLED = 7

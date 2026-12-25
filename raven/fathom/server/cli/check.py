@@ -32,6 +32,15 @@ from raven.fathom.server.net.defaults import SERVER_ROOT_PATH_V1
 
 
 _REQUEST_TIMEOUT_MS: Final = 2_000
+_WILDCARD_ADDRESSES: Final = frozenset({"0.0.0.0", "*", "::", "[::]"})
+_LOOPBACK_ADDRESSES: Final = frozenset(
+    {"127.0.0.1", "::1", "[::1]", "localhost"}
+)
+
+
+def _is_loopback_or_wildcard(address: str) -> bool:
+    addr = address.strip().lower()
+    return addr in _WILDCARD_ADDRESSES or addr in _LOOPBACK_ADDRESSES
 
 
 class CheckCommand(ServerCommand):
@@ -48,7 +57,19 @@ class CheckCommand(ServerCommand):
             )
             return ExitStatus.INTERNAL_ERROR
 
-        request = self._create_request()
+        config = ConfigurationManager().get_server_config()
+        address = config.get_required_value(
+            ServerConfiguration.SERVER.ADDRESS_LISTEN
+        )
+        if not _is_loopback_or_wildcard(address):
+            log_stderr(
+                f"WARNING: The server is configured to listen on '{address}', "
+                "not on localhost. The check command always connects "
+                "to localhost and may not reach the server."
+            )
+            return ExitStatus.NOT_LISTENING_ON_LOOPBACK
+
+        request = self._create_request(config)
         try:
             response = request.send()
         except ConnectionException as error:
@@ -65,8 +86,7 @@ class CheckCommand(ServerCommand):
 
         return self._handle(response, expected_version)
 
-    def _create_request(self):
-        config = ConfigurationManager().get_server_config()
+    def _create_request(self, config):
         port = config[ServerConfiguration.SERVER.PORT_LISTEN]
         url = URL(
             f"http://localhost:{port}{SERVER_ROOT_PATH_V1}"

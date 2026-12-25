@@ -6,11 +6,18 @@ case "${1:-}" in
   remove)
   if [ -d /run/systemd/system ]; then
     if command -v deb-systemd-invoke >/dev/null 2>&1; then
-      deb-systemd-invoke stop fathom-server.service >/dev/null || true;
+      if ! deb-systemd-invoke stop fathom-server.service; then
+        echo "fathom-server: The service could not be stopped." >&2;
+        echo "fathom-server: Stop the service manually and retry removal." >&2;
+        exit 1;
+      fi
+      if systemctl is-active --quiet fathom-server.service 2>/dev/null; then
+        echo "fathom-server: The service did not stop correctly." >&2;
+        echo "fathom-server: Stop the service manually and retry removal." >&2;
+        exit 1;
+      fi
     fi
-    if command -v systemctl >/dev/null 2>&1; then
-      systemctl disable fathom-server.service 2>/dev/null || true;
-    fi
+    systemctl disable fathom-server.service 2>/dev/null || true;
   fi
   ;;
 esac

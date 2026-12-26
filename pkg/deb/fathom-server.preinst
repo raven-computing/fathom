@@ -12,99 +12,106 @@ fail() {
   exit 1;
 }
 
+has_systemd() {
+  [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1
+}
+
 restore_previous_service() {
+  has_systemd && command -v deb-systemd-invoke >/dev/null 2>&1 || return 1
   deb-systemd-invoke start fathom-server.service >/dev/null 2>&1 &&
       systemctl is-active --quiet fathom-server.service;
 }
 
 case "${1:-}" in
   upgrade)
-  if ! systemctl is-active --quiet fathom-server.service; then
-    # Service is not currently active.
-    # If a valid marker exists from a prior preinst run (meaning we already
-    # stopped the service in an earlier interrupted attempt), preserve it so
-    # postinst can restart the service after completing this upgrade attempt.
-    # Only remove stale markers.
-    if [ -f "${RUNNING_MARKER}" ]; then
-      if ! grep -q '^ACTIVE=1$' "${RUNNING_MARKER}" 2>/dev/null; then
-        rm -f -- "${RUNNING_MARKER}";
+  if has_systemd; then
+    if ! systemctl is-active --quiet fathom-server.service; then
+      # Service is not currently active.
+      # If a valid marker exists from a prior preinst run (meaning we already
+      # stopped the service in an earlier interrupted attempt), preserve it so
+      # postinst can restart the service after completing this upgrade attempt.
+      # Only remove stale markers.
+      if [ -f "${RUNNING_MARKER}" ]; then
+        if ! grep -q '^ACTIVE=1$' "${RUNNING_MARKER}" 2>/dev/null; then
+          rm -f -- "${RUNNING_MARKER}";
+        fi
       fi
-    fi
-  else
-    command -v deb-systemd-invoke >/dev/null 2>&1 ||
-        fail "deb-systemd-invoke is required to upgrade a running service";
+    else
+      command -v deb-systemd-invoke >/dev/null 2>&1 ||
+          fail "deb-systemd-invoke is required to upgrade a running service";
 
-    install -d -o fathom -g fathom -m 0750 "${STATE_ROOT}";
+      install -d -o fathom -g fathom -m 0750 "${STATE_ROOT}";
 
-    previous_pid="$(
-      systemctl show --property=MainPID --value fathom-server.service
-    )";
-    case "${previous_pid}" in
-      ''|*[!0-9]*)
-      fail "The running service does not have a valid main process";
-      ;;
-    esac
-    [ "${previous_pid}" -gt 0 ] ||
+      previous_pid="$(
+        systemctl show --property=MainPID --value fathom-server.service
+      )";
+      case "${previous_pid}" in
+        ''|*[!0-9]*)
         fail "The running service does not have a valid main process";
+        ;;
+      esac
+      [ "${previous_pid}" -gt 0 ] ||
+          fail "The running service does not have a valid main process";
 
-    previous_invocation="$(
-      systemctl show --property=InvocationID --value fathom-server.service
-    )";
-    previous_target="";
-    if [ -L "${PACKAGE_ROOT}/current" ]; then
-      previous_target="$(readlink -f "${PACKAGE_ROOT}/current")";
-    fi
-    case "${previous_target}" in
-      "${RELEASE_ROOT}"/*)
-      [ -x "${previous_target}/bin/fathom-server" ] ||
-          fail "The active runtime is incomplete: ${previous_target}";
-      ;;
-      *)
-      fail "The existing current symlink does not point into ${RELEASE_ROOT}";
-      ;;
-    esac
-
-    unset PYTHONHOME PYTHONPATH;
-
-    previous_version="$(
-      A_FATHOM_HOME="${STATE_ROOT}" \
-          "${previous_target}/bin/fathom-server" -# 2>/dev/null || true
-    )";
-    [ -n "${previous_version}" ] ||
-        fail "Cannot determine the currently running server version";
-
-    marker_stage="$(mktemp "${RUNNING_MARKER}.XXXXXX")";
-    {
-      printf 'ACTIVE=1\n';
-      printf 'MAIN_PID=%s\n' "${previous_pid}";
-      printf 'INVOCATION_ID=%s\n' "${previous_invocation}";
-      printf 'PREVIOUS_TARGET=%s\n' "${previous_target}";
-      printf 'PREVIOUS_VERSION=%s\n' "${previous_version}";
-    } > "${marker_stage}";
-    chmod 0600 "${marker_stage}";
-    mv -f "${marker_stage}" "${RUNNING_MARKER}";
-
-    if ! deb-systemd-invoke stop fathom-server.service; then
-      if restore_previous_service; then
-        rm -f -- "${RUNNING_MARKER}";
-      else
-        echo "fathom-server: The previous service could not be restored." >&2;
+      previous_invocation="$(
+        systemctl show --property=InvocationID --value fathom-server.service
+      )";
+      previous_target="";
+      if [ -L "${PACKAGE_ROOT}/current" ]; then
+        previous_target="$(readlink -f "${PACKAGE_ROOT}/current")";
       fi
-      fail "The running service could not be stopped";
-    fi
+      case "${previous_target}" in
+        "${RELEASE_ROOT}"/*)
+        [ -x "${previous_target}/bin/fathom-server" ] ||
+            fail "The active runtime is incomplete: ${previous_target}";
+        ;;
+        *)
+        fail "The existing current symlink does not point into ${RELEASE_ROOT}";
+        ;;
+      esac
 
-    if systemctl is-active --quiet fathom-server.service ||
-       [ "$(systemctl show --property=MainPID --value fathom-server.service)" != "0" ] ||
-       (
-         [ "${previous_pid}" -gt 0 ] 2>/dev/null &&
-         kill -0 "${previous_pid}" 2>/dev/null
-       ); then
-      if restore_previous_service; then
-        rm -f -- "${RUNNING_MARKER}";
-      else
-        echo "fathom-server: The previous service could not be restored." >&2;
+      unset PYTHONHOME PYTHONPATH;
+
+      previous_version="$(
+        A_FATHOM_HOME="${STATE_ROOT}" \
+            "${previous_target}/bin/fathom-server" -# 2>/dev/null || true
+      )";
+      [ -n "${previous_version}" ] ||
+          fail "Cannot determine the currently running server version";
+
+      marker_stage="$(mktemp "${RUNNING_MARKER}.XXXXXX")";
+      {
+        printf 'ACTIVE=1\n';
+        printf 'MAIN_PID=%s\n' "${previous_pid}";
+        printf 'INVOCATION_ID=%s\n' "${previous_invocation}";
+        printf 'PREVIOUS_TARGET=%s\n' "${previous_target}";
+        printf 'PREVIOUS_VERSION=%s\n' "${previous_version}";
+      } > "${marker_stage}";
+      chmod 0600 "${marker_stage}";
+      mv -f "${marker_stage}" "${RUNNING_MARKER}";
+
+      if ! deb-systemd-invoke stop fathom-server.service; then
+        if restore_previous_service; then
+          rm -f -- "${RUNNING_MARKER}";
+        else
+          echo "fathom-server: The previous service could not be restored." >&2;
+        fi
+        fail "The running service could not be stopped";
       fi
-      fail "The previous service process did not stop correctly";
+
+      if systemctl is-active --quiet fathom-server.service ||
+        [ "$(systemctl show --property=MainPID --value fathom-server.service)" != "0" ] ||
+        (
+          [ "${previous_pid}" -gt 0 ] 2>/dev/null &&
+          kill -0 "${previous_pid}" 2>/dev/null
+        ); then
+        if restore_previous_service; then
+          rm -f -- "${RUNNING_MARKER}";
+        else
+          echo "fathom-server: The previous service could not be restored." >&2;
+        fi
+        fail "The previous service process did not stop correctly";
+      fi
     fi
   fi
   ;;

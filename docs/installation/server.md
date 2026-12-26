@@ -123,6 +123,7 @@ pipx install raven-fathom-server
 
 This will install the server in an isolated environment managed by *pipx*
 and provide the `fathom-server` command.
+Packages are available on [PyPI](https://pypi.org/project/raven-fathom-server).
 
 In a manual installation, you will need to manage the service, environment and
 server working directory yourself.

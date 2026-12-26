@@ -10,6 +10,8 @@ Install the Fathom client with *pipx*:
 pipx install raven-fathom-client
 ```
 
+Packages are available on [PyPI](https://pypi.org/project/raven-fathom-client).
+
 ## Library
 
 Add the client library to your project dependencies:

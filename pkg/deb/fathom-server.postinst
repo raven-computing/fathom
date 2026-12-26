@@ -28,6 +28,10 @@ db_backup_created=false;
 current_switched=false;
 upgrade_committed=false;
 
+has_systemd() {
+  [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1
+}
+
 read_marker_value() {
   sed -n "s/^${1}=//p" "${RUNNING_MARKER}" | sed -n '1p';
 }
@@ -57,19 +61,21 @@ switch_current_to() {
 }
 
 stop_service_for_upgrade() {
-  old_pid="$(
-    systemctl show --property=MainPID --value fathom-server.service
-  )";
-  if ! deb-systemd-invoke stop fathom-server.service; then
-    fail "The running service could not be stopped";
-  fi
-  if systemctl is-active --quiet fathom-server.service ||
-     [ "$(systemctl show --property=MainPID --value fathom-server.service)" != "0" ] ||
-     (
-       [ "${old_pid}" -gt 0 ] 2>/dev/null &&
-       kill -0 "${old_pid}" 2>/dev/null
-     ); then
-    fail "The previous service process did not stop correctly";
+  if has_systemd; then
+    old_pid="$(
+      systemctl show --property=MainPID --value fathom-server.service
+    )";
+    if ! deb-systemd-invoke stop fathom-server.service; then
+      fail "The running service could not be stopped";
+    fi
+    if systemctl is-active --quiet fathom-server.service ||
+      [ "$(systemctl show --property=MainPID --value fathom-server.service)" != "0" ] ||
+      (
+        [ "${old_pid}" -gt 0 ] 2>/dev/null &&
+        kill -0 "${old_pid}" 2>/dev/null
+      ); then
+      fail "The previous service process did not stop correctly";
+    fi
   fi
 }
 
@@ -106,27 +112,29 @@ run_health_check() {
 }
 
 start_service() {
-  if ! deb-systemd-invoke start fathom-server.service; then
-    fail "The upgraded service did not start";
-  fi
+  if has_systemd; then
+    if ! deb-systemd-invoke start fathom-server.service; then
+      fail "The upgraded service did not start";
+    fi
 
-  new_pid="$(
-    systemctl show --property=MainPID --value fathom-server.service
-  )";
-  new_invocation="$(
-    systemctl show --property=InvocationID --value fathom-server.service
-  )";
-  if ! [ "${new_pid}" -gt 0 ] 2>/dev/null ||
-     ! systemctl is-active --quiet fathom-server.service; then
-    fail "The upgraded service has no active main process";
-  fi
-  if [ -n "${previous_invocation}" ] &&
-     [ "${new_invocation}" = "${previous_invocation}" ]; then
-    fail "The upgraded service did not create a new systemd invocation";
-  fi
+    new_pid="$(
+      systemctl show --property=MainPID --value fathom-server.service
+    )";
+    new_invocation="$(
+      systemctl show --property=InvocationID --value fathom-server.service
+    )";
+    if ! [ "${new_pid}" -gt 0 ] 2>/dev/null ||
+      ! systemctl is-active --quiet fathom-server.service; then
+      fail "The upgraded service has no active main process";
+    fi
+    if [ -n "${previous_invocation}" ] &&
+      [ "${new_invocation}" = "${previous_invocation}" ]; then
+      fail "The upgraded service did not create a new systemd invocation";
+    fi
 
-  run_health_check "${new_target}" ||
-      fail "The upgraded service did not pass its health check";
+    run_health_check "${new_target}" ||
+        fail "The upgraded service did not pass its health check";
+  fi
 }
 
 create_database_backup() {
@@ -160,13 +168,15 @@ rollback_upgrade() {
 
   validate_previous_target || return 1;
 
-  if command -v deb-systemd-invoke >/dev/null 2>&1; then
-    if systemctl is-active --quiet fathom-server.service; then
-      deb-systemd-invoke stop fathom-server.service >/dev/null 2>&1 ||
-          return 1;
-    fi
-    if systemctl is-active --quiet fathom-server.service; then
-      return 1;
+  if has_systemd; then
+    if command -v deb-systemd-invoke >/dev/null 2>&1; then
+      if systemctl is-active --quiet fathom-server.service; then
+        deb-systemd-invoke stop fathom-server.service >/dev/null 2>&1 ||
+            return 1;
+      fi
+      if systemctl is-active --quiet fathom-server.service; then
+        return 1;
+      fi
     fi
   fi
 

@@ -27,13 +27,3 @@ from raven.fathom.client import *
 ```
 
 See the [API Reference](../api.md) for more information.
-
-## User-Wide Installation
-
-Since the Fathom client has no third-party dependencies, you may also safely install it directly via *pip* into your system user's global site-packages:
-
-```shell
-pip install --user raven-fathom-client
-```
-Again, since the Fathom client has no third-party runtime dependencies, this is generally safe. However, unless you really want the CLI and/or API to be available globally, we generally still recommend to install via *pipx* as it handles PATH management and isolation via virtual environments for you automatically.
-

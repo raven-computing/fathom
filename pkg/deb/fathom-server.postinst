@@ -31,6 +31,11 @@ version_backup_created=false;
 current_switched=false;
 upgrade_committed=false;
 
+fail() {
+  echo "fathom-server: $*" >&2;
+  exit 1;
+}
+
 has_systemd() {
   [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1
 }
@@ -268,11 +273,6 @@ load_environment() {
     . "${ENV_FILE}";
     set +a;
   fi
-}
-
-fail() {
-  echo "fathom-server: $*" >&2;
-  exit 1;
 }
 
 case "${1:-}" in

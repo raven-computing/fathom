@@ -9,6 +9,8 @@ RELEASE_ROOT="${PACKAGE_ROOT}/v";
 STATE_ROOT="/var/lib/fathom-server";
 DATABASE_FILE="${STATE_ROOT}/ds/fathom.db";
 DATABASE_BACKUP_FILE="${STATE_ROOT}/ds/fathom.db.upgrade-backup";
+VERSION_FILE="${STATE_ROOT}/VERSION";
+VERSION_BACKUP_FILE="${STATE_ROOT}/VERSION.upgrade-backup";
 CONFIG_FILE="/etc/fathom-server/fathom.cfg";
 ENV_FILE="/etc/fathom-server/environment";
 CONSTRAINTS_FILE="/usr/share/fathom-server/python-dependencies.txt";
@@ -25,6 +27,7 @@ new_target="";
 new_version="";
 service_was_running=false;
 db_backup_created=false;
+version_backup_created=false;
 current_switched=false;
 upgrade_committed=false;
 
@@ -158,9 +161,35 @@ restore_database_backup() {
       fail "Failed to restore database backup: ${DATABASE_BACKUP_FILE}";
 }
 
+create_version_file_backup() {
+  [ "${service_was_running}" = "true" ] || return 0;
+
+  [ -f "${VERSION_FILE}" ] ||
+      fail "The version file is missing: ${VERSION_FILE}";
+
+  cp -a -- "${VERSION_FILE}" "${VERSION_BACKUP_FILE}" ||
+      fail "Failed to create version file backup: ${VERSION_BACKUP_FILE}";
+  version_backup_created=true;
+}
+
+restore_version_file_backup() {
+  [ "${version_backup_created}" = "true" ] || return 0;
+
+  [ -f "${VERSION_BACKUP_FILE}" ] ||
+      fail "The version file backup is missing: ${VERSION_BACKUP_FILE}";
+
+  cp -a -- "${VERSION_BACKUP_FILE}" "${VERSION_FILE}" ||
+      fail "Failed to restore version file backup: ${VERSION_BACKUP_FILE}";
+}
+
 remove_database_backup() {
   [ -f "${DATABASE_BACKUP_FILE}" ] || return 0;
   rm -f -- "${DATABASE_BACKUP_FILE}";
+}
+
+remove_version_file_backup() {
+  [ -f "${VERSION_BACKUP_FILE}" ] || return 0;
+  rm -f -- "${VERSION_BACKUP_FILE}";
 }
 
 rollback_upgrade() {
@@ -186,6 +215,7 @@ rollback_upgrade() {
   fi
 
   restore_database_backup || return 1;
+  restore_version_file_backup || return 1;
 
   if ! deb-systemd-invoke start fathom-server.service; then
     return 1;
@@ -203,6 +233,7 @@ rollback_upgrade() {
     rm -rf -- "${new_target}";
   fi
   remove_database_backup || return 1;
+  remove_version_file_backup || return 1;
   return 0;
 }
 
@@ -373,6 +404,7 @@ case "${1:-}" in
   fi
 
   create_database_backup;
+  create_version_file_backup;
 
   new_target="${cleanup_stage}";
   switch_current_to "${new_target}";
@@ -402,6 +434,8 @@ case "${1:-}" in
 
   remove_database_backup ||
       echo "fathom-server: Warning: failed to remove database backup file." >&2;
+  remove_version_file_backup ||
+      echo "fathom-server: Warning: failed to remove version file backup." >&2;
 
   upgrade_committed=true;
   rm -f -- "${RUNNING_MARKER}" ||

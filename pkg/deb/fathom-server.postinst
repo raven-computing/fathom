@@ -18,7 +18,7 @@ ENV_FILE="/etc/fathom-server/environment";
 CONSTRAINTS_FILE="/usr/share/fathom-server/python-dependencies.txt";
 WHEEL_DIR="/usr/share/fathom-server/wheels";
 RUNNING_MARKER="${STATE_ROOT}/.service-was-running";
-HEALTH_CHECK_TIMEOUT=30;
+HEALTH_CHECK_TIMEOUT=30; # in seconds
 HEALTH_CHECK_NOT_LISTENING_ON_LOOPBACK=6;
 
 cleanup_stage="";

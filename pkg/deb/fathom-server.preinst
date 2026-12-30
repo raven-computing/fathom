@@ -1,4 +1,6 @@
 #!/bin/sh
+# Debian pre-installation maintainer script for fathom-server.
+# Records and safely stops a running service before package upgrades.
 
 set -eu;
 

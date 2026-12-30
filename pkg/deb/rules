@@ -1,4 +1,6 @@
 #!/usr/bin/make -f
+# Debian debhelper build rules for the fathom-server package.
+# Stages packaged files and configures permissions and systemd installation.
 
 %:
 	dh $@ --buildsystem=none

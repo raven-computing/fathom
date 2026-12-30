@@ -103,10 +103,8 @@ run_health_check() {
       return 0;
     else
       health_status=$?;
-      if [ "${health_status}" \
-           -eq "${HEALTH_CHECK_NOT_LISTENING_ON_LOOPBACK}" ]; then
-        [ -z "${health_output}" ] ||
-            printf '%s\n' "${health_output}" >&2;
+      if [ "${health_status}" -eq "${HEALTH_CHECK_NOT_LISTENING_ON_LOOPBACK}" ]; then
+        [ -z "${health_output}" ] || printf '%s\n' "${health_output}" >&2;
         return 0;
       fi
       health_error="${health_output}";
@@ -116,8 +114,7 @@ run_health_check() {
     sleep 0.25;
   done
 
-  [ -z "${health_error}" ] ||
-      printf '%s\n' "${health_error}" >&2;
+  [ -z "${health_error}" ] || printf '%s\n' "${health_error}" >&2;
   return 1;
 }
 

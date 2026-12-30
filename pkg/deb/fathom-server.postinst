@@ -168,6 +168,11 @@ restore_database_backup() {
       fail "Failed to restore database backup: ${DATABASE_BACKUP_FILE}";
 }
 
+remove_database_backup() {
+  [ -f "${DATABASE_BACKUP_FILE}" ] || return 0;
+  rm -f -- "${DATABASE_BACKUP_FILE}";
+}
+
 create_version_file_backup() {
   [ "${service_was_running}" = "true" ] || return 0;
 
@@ -187,11 +192,6 @@ restore_version_file_backup() {
 
   cp -a -- "${VERSION_BACKUP_FILE}" "${VERSION_FILE}" ||
       fail "Failed to restore version file backup: ${VERSION_BACKUP_FILE}";
-}
-
-remove_database_backup() {
-  [ -f "${DATABASE_BACKUP_FILE}" ] || return 0;
-  rm -f -- "${DATABASE_BACKUP_FILE}";
 }
 
 remove_version_file_backup() {
@@ -281,8 +281,8 @@ case "${1:-}" in
   configure)
   if [ -f "${RUNNING_MARKER}" ]; then
     service_was_running=true;
-    [ "$(read_marker_value ACTIVE)" = "1" ] ||
-        fail "The service upgrade marker is invalid";
+    [ "$(read_marker_value ACTIVE)" = "1" ] || fail "The service upgrade marker is invalid";
+
     previous_target="$(read_marker_value PREVIOUS_TARGET)";
     previous_version="$(read_marker_value PREVIOUS_VERSION)";
     previous_invocation="$(read_marker_value INVOCATION_ID)";
@@ -293,8 +293,7 @@ case "${1:-}" in
 
   getent group fathom >/dev/null 2>&1 || addgroup --quiet --system fathom;
   getent passwd fathom >/dev/null 2>&1 \
-      || adduser --quiet --system --ingroup fathom --home "${STATE_ROOT}" \
-                 --no-create-home fathom;
+      || adduser --quiet --system --ingroup fathom --home "${STATE_ROOT}" --no-create-home fathom;
 
   install -d -o fathom -g fathom -m 0750 \
       "${STATE_ROOT}" \

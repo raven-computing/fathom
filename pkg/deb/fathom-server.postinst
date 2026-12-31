@@ -94,7 +94,7 @@ run_health_check() {
   deadline=$(( $(date +%s) + HEALTH_CHECK_TIMEOUT ));
   health_error="";
 
-  while true; do
+  while :; do
     if health_output="$(
       A_FATHOM_HOME="${STATE_ROOT}" "${runtime}/bin/fathom-server" \
           --config-file "${CONFIG_FILE}" \
@@ -110,8 +110,10 @@ run_health_check() {
       health_error="${health_output}";
     fi
 
-    [ "$(date +%s)" -ge "${deadline}" ] && break;
-    sleep 0.25;
+    if [ "$(date +%s)" -ge "${deadline}" ]; then
+      break;
+    fi
+    sleep 0.5;
   done
 
   [ -z "${health_error}" ] || printf '%s\n' "${health_error}" >&2;
